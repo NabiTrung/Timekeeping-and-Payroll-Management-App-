@@ -31,23 +31,26 @@
             dgvLichSu = new DataGridView();
             btnDong = new Button();
             btnTaiLichSu = new Button();
+            btnXuatExcel = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvLichSu).BeginInit();
             SuspendLayout();
             // 
             // dgvLichSu
             // 
             dgvLichSu.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvLichSu.Location = new Point(27, 59);
+            dgvLichSu.Location = new Point(34, 74);
+            dgvLichSu.Margin = new Padding(4);
             dgvLichSu.Name = "dgvLichSu";
             dgvLichSu.RowHeadersWidth = 51;
-            dgvLichSu.Size = new Size(626, 229);
+            dgvLichSu.Size = new Size(782, 286);
             dgvLichSu.TabIndex = 0;
             // 
             // btnDong
             // 
-            btnDong.Location = new Point(479, 309);
+            btnDong.Location = new Point(599, 386);
+            btnDong.Margin = new Padding(4);
             btnDong.Name = "btnDong";
-            btnDong.Size = new Size(174, 51);
+            btnDong.Size = new Size(218, 64);
             btnDong.TabIndex = 1;
             btnDong.Text = "Đóng";
             btnDong.UseVisualStyleBackColor = true;
@@ -55,22 +58,35 @@
             // 
             // btnTaiLichSu
             // 
-            btnTaiLichSu.Location = new Point(259, 309);
+            btnTaiLichSu.Location = new Point(324, 386);
+            btnTaiLichSu.Margin = new Padding(4);
             btnTaiLichSu.Name = "btnTaiLichSu";
-            btnTaiLichSu.Size = new Size(174, 51);
+            btnTaiLichSu.Size = new Size(218, 64);
             btnTaiLichSu.TabIndex = 2;
             btnTaiLichSu.Text = "Tải Lịch Sử";
             btnTaiLichSu.UseVisualStyleBackColor = true;
             btnTaiLichSu.Click += btnTaiLichSu_Click_1;
             // 
+            // btnXuatExcel
+            // 
+            btnXuatExcel.Location = new Point(34, 386);
+            btnXuatExcel.Name = "btnXuatExcel";
+            btnXuatExcel.Size = new Size(218, 64);
+            btnXuatExcel.TabIndex = 3;
+            btnXuatExcel.Text = "Xuất Excel";
+            btnXuatExcel.UseVisualStyleBackColor = true;
+            btnXuatExcel.Click += btnXuatExcel_Click;
+            // 
             // FormLichSu
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
+            AutoScaleDimensions = new SizeF(10F, 25F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(914, 489);
+            ClientSize = new Size(1142, 611);
+            Controls.Add(btnXuatExcel);
             Controls.Add(btnTaiLichSu);
             Controls.Add(btnDong);
             Controls.Add(dgvLichSu);
+            Margin = new Padding(4);
             Name = "FormLichSu";
             Text = "FormLichSu";
             Load += FormLichSu_Load;
@@ -83,5 +99,6 @@
         private DataGridView dgvLichSu;
         private Button btnDong;
         private Button btnTaiLichSu;
+        private Button btnXuatExcel;
     }
 }

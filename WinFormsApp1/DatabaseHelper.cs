@@ -7,7 +7,7 @@ namespace QuanLyChamCong
     public class DatabaseHelper
     {
         private string connectionString =
-    @"Data Source=AWGUSTORYA\MSSQLSERVER01;
+    @"Data Source=localhost;
       Initial Catalog=QuanLyChamCong;
       Integrated Security=True;
       TrustServerCertificate=True;";

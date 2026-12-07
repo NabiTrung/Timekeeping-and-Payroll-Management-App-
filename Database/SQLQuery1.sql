@@ -1,3 +1,6 @@
+CREATE DATABASE QuanLyChamCong;
+GO
+
 USE QuanLyChamCong;
 GO
 
