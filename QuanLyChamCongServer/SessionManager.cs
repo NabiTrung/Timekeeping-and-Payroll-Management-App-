@@ -1,38 +1,60 @@
-﻿
 using System;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
 namespace QuanLyChamCongServer
 {
+    public sealed class SessionInfo
+    {
+        public string Token { get; init; } = string.Empty;
+        public string MaNV { get; init; } = string.Empty;
+        public string Ten { get; init; } = string.Empty;
+        public string ChucVu { get; init; } = "NhanVien";
+        public DateTime CreatedAt { get; init; }
+    }
+
     public static class SessionManager
     {
-        // Lưu Token và mã nhân viên tương ứng.
-        private static readonly ConcurrentDictionary<string, string>
-            Sessions = new();
+        private static readonly ConcurrentDictionary<string, SessionInfo> Sessions = new();
 
-        // Tạo Session mới.
-        public static string TaoSession(string maNV)
+        public static int ActiveSessionCount => Sessions.Count;
+
+        public static string TaoSession(string maNV, string ten, string chucVu)
         {
-            string token = Convert.ToHexString(
-                RandomNumberGenerator.GetBytes(32));
-
-            Sessions[token] = maNV;
-
+            string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            Sessions[token] = new SessionInfo
+            {
+                Token = token,
+                MaNV = maNV,
+                Ten = ten,
+                ChucVu = chucVu,
+                CreatedAt = DateTime.Now
+            };
             return token;
         }
 
-        // Kiểm tra Token và lấy mã nhân viên.
-        public static bool KiemTraSession(
-            string token, out string maNV)
+        public static bool KiemTraSession(string? token, out SessionInfo session)
         {
-            return Sessions.TryGetValue(token, out maNV!);
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                session = null!;
+                return false;
+            }
+
+            return Sessions.TryGetValue(token.Trim(), out session!);
         }
 
-        // Hủy Session khi đăng xuất.
-        public static bool XoaSession(string token)
+        public static bool XoaSession(string? token)
         {
-            return Sessions.TryRemove(token, out _);
+            if (string.IsNullOrWhiteSpace(token))
+                return false;
+
+            return Sessions.TryRemove(token.Trim(), out _);
+        }
+
+        public static void XoaTatCaSession()
+        {
+            Sessions.Clear();
         }
     }
 }
