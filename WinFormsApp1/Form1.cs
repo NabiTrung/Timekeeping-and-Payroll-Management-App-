@@ -13,6 +13,7 @@ namespace WinFormsApp1
         private TextBox _txtMaNV = null!;
         private TextBox _txtMatKhau = null!;
         private CheckBox _chkShowPass = null!;
+        private LinkLabel _lnkQuenMatKhau = null!;
         private TextBox _txtHost = null!;
         private TextBox _txtPort = null!;
         private ModernButton _btnDangNhap = null!;
@@ -175,6 +176,22 @@ namespace WinFormsApp1
             };
             _chkShowPass.CheckedChanged += (_, _) => _txtMatKhau.UseSystemPasswordChar = !_chkShowPass.Checked;
 
+            _lnkQuenMatKhau = new LinkLabel
+            {
+                Text = "Quên mật khẩu?",
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = UiTheme.FontSmallBold,
+                LinkColor = UiTheme.Primary,
+                ActiveLinkColor = UiTheme.PrimaryDark,
+                VisitedLinkColor = UiTheme.Primary,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                BackColor = Color.Transparent,
+                Location = new Point(280, 227),
+                Size = new Size(170, 24)
+            };
+            _lnkQuenMatKhau.LinkClicked += lnkQuenMatKhau_LinkClicked;
+
             // Server endpoint config row
             var lblEndpoint = new Label
             {
@@ -254,6 +271,7 @@ namespace WinFormsApp1
             card.Controls.Add(_txtPort);
             card.Controls.Add(_txtHost);
             card.Controls.Add(lblEndpoint);
+            card.Controls.Add(_lnkQuenMatKhau);
             card.Controls.Add(_chkShowPass);
             card.Controls.Add(_txtMatKhau);
             card.Controls.Add(lblMatKhau);
@@ -343,6 +361,7 @@ namespace WinFormsApp1
             _btnDangNhap.Enabled = false;
             _btnMoDangKy.Enabled = false;
             _btnKiemTra.Enabled = false;
+            _lnkQuenMatKhau.Enabled = false;
             _lblConnStatus.ForeColor = UiTheme.TextSecondary;
             _lblConnStatus.Text = "Đang xác thực tài khoản...";
 
@@ -405,6 +424,7 @@ namespace WinFormsApp1
                     _btnDangNhap.Enabled = true;
                     _btnMoDangKy.Enabled = true;
                     _btnKiemTra.Enabled = true;
+                    _lnkQuenMatKhau.Enabled = true;
                 }
             }
         }
@@ -419,6 +439,22 @@ namespace WinFormsApp1
             {
                 _txtMaNV.Text = form.RegisteredMaNV;
                 _txtMatKhau.Focus();
+            }
+        }
+
+        private void lnkQuenMatKhau_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        {
+            if (!ApplyServerEndpointFromInputs())
+                return;
+
+            using var form = new FormQuenMatKhau(_txtMaNV.Text.Trim());
+            if (form.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(form.ResetMaNV))
+            {
+                _txtMaNV.Text = form.ResetMaNV;
+                _txtMatKhau.Clear();
+                _txtMatKhau.Focus();
+                _lblConnStatus.ForeColor = UiTheme.EmeraldText;
+                _lblConnStatus.Text = "✓ Đã khôi phục mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.";
             }
         }
     }

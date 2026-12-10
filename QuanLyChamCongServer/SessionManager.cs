@@ -52,6 +52,25 @@ namespace QuanLyChamCongServer
             return Sessions.TryRemove(token.Trim(), out _);
         }
 
+        public static int XoaSessionTheoMaNV(string? maNV)
+        {
+            if (string.IsNullOrWhiteSpace(maNV))
+                return 0;
+
+            string target = maNV.Trim();
+            int removed = 0;
+            foreach (var kvp in Sessions)
+            {
+                if (string.Equals(kvp.Value.MaNV, target, StringComparison.OrdinalIgnoreCase) &&
+                    Sessions.TryRemove(kvp.Key, out _))
+                {
+                    removed++;
+                }
+            }
+
+            return removed;
+        }
+
         public static void XoaTatCaSession()
         {
             Sessions.Clear();
