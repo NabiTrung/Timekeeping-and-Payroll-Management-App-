@@ -23,10 +23,12 @@ namespace QuanLyChamCong
         public FormDangKy()
         {
             InitializeLayout();
+            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = "Đăng ký tài khoản nhân viên";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -116,6 +118,10 @@ namespace QuanLyChamCong
             Controls.Add(header);
 
             AcceptButton = _btnDangKy;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private static TextBox AddField(Control parent, string label, string placeholder, ref int y, bool isPassword = false)

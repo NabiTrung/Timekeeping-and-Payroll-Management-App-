@@ -139,5 +139,68 @@ namespace QuanLyChamCong.UI
                     break;
             }
         }
+
+        public static void ApplyDpiPolish(Form form)
+        {
+            float scale = form.DeviceDpi / 96f;
+            ScaleDataGrids(form, scale);
+
+            Rectangle workArea = Screen.FromControl(form).WorkingArea;
+            int maxW = Math.Max(320, workArea.Width - 24);
+            int maxH = Math.Max(240, workArea.Height - 24);
+
+            bool resized = false;
+            int w = form.Width;
+            int h = form.Height;
+            if (w > maxW)
+            {
+                w = maxW;
+                resized = true;
+            }
+            if (h > maxH)
+            {
+                h = maxH;
+                resized = true;
+            }
+
+            if (form.MinimumSize.Width > maxW || form.MinimumSize.Height > maxH)
+            {
+                form.MinimumSize = new Size(
+                    Math.Min(form.MinimumSize.Width, maxW),
+                    Math.Min(form.MinimumSize.Height, maxH));
+            }
+
+            if (resized)
+            {
+                form.Size = new Size(w, h);
+            }
+
+            if (form.StartPosition == FormStartPosition.CenterScreen)
+            {
+                form.Location = new Point(
+                    workArea.Left + Math.Max(0, (workArea.Width - form.Width) / 2),
+                    workArea.Top + Math.Max(0, (workArea.Height - form.Height) / 2));
+            }
+        }
+
+        private static void ScaleDataGrids(Control root, float scale)
+        {
+            if (scale <= 1.01f)
+                return;
+
+            foreach (Control ctrl in root.Controls)
+            {
+                if (ctrl is DataGridView dgv)
+                {
+                    dgv.ColumnHeadersHeight = (int)Math.Round(40 * scale);
+                    dgv.RowTemplate.Height = (int)Math.Round(36 * scale);
+                    foreach (DataGridViewRow row in dgv.Rows)
+                        row.Height = dgv.RowTemplate.Height;
+                }
+
+                if (ctrl.HasChildren)
+                    ScaleDataGrids(ctrl, scale);
+            }
+        }
     }
 }

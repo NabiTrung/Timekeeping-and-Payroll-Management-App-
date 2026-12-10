@@ -77,10 +77,11 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = $"Hệ thống Chấm công — {TenNV} ({MaNV})";
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1180, 720);
-            MinimumSize = new Size(1020, 640);
+            ClientSize = new Size(1140, 680);
+            MinimumSize = new Size(980, 600);
             BackColor = UiTheme.Canvas;
             Font = UiTheme.FontBody;
 
@@ -511,6 +512,11 @@ namespace QuanLyChamCong
                     _lblClock.Text = DateTime.Now.ToString("HH:mm:ss");
             };
             _clockTimer.Start();
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private static ModernButton CreateNavButton(string text, int y, bool active)
@@ -546,7 +552,7 @@ namespace QuanLyChamCong
                 BackColor = Color.Transparent
             };
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             var lblTitle = new Label
@@ -598,6 +604,7 @@ namespace QuanLyChamCong
 
         private async void FormChamCong_Load(object? sender, EventArgs e)
         {
+            UiTheme.ApplyDpiPolish(this);
             _cameraHelper.OnError += CameraHelper_OnError;
 
             if (!string.IsNullOrWhiteSpace(SessionToken))

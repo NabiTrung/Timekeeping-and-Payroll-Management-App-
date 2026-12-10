@@ -9,8 +9,12 @@ namespace QuanLyChamCong
 {
     public class DatabaseHelper
     {
+        private static readonly object _initLock = new object();
+
         public static string DefaultConnectionString { get; set; } =
             @"Data Source=localhost;Initial Catalog=QuanLyChamCong;Integrated Security=True;TrustServerCertificate=True;";
+
+        public static string ActiveServerName { get; private set; } = "localhost";
 
         private readonly string _connectionString;
 
@@ -41,11 +45,221 @@ namespace QuanLyChamCong
 
         public bool KiemTraKetNoi() => KiemTraKetNoi(out _);
 
+        /// <summary>
+        /// Tự động dò instance SQL Server khả dụng (localhost, .\SQLEXPRESS, (localdb)\MSSQLLocalDB),
+        /// tạo CSDL QuanLyChamCong, khởi tạo 4 bảng chuẩn và dữ liệu mẫu nếu chưa có.
+        /// </summary>
+        public static bool TryAutoConfigureAndInitDatabase(out string statusMessage)
+        {
+            lock (_initLock)
+            {
+                var baseBuilder = new SqlConnectionStringBuilder(DefaultConnectionString);
+                string targetDb = string.IsNullOrWhiteSpace(baseBuilder.InitialCatalog)
+                    ? "QuanLyChamCong"
+                    : baseBuilder.InitialCatalog;
+
+                // Thử kết nối trực tiếp trước nếu CSDL đã tồn tại ở Data Source hiện tại.
+                try
+                {
+                    var fastBuilder = new SqlConnectionStringBuilder(DefaultConnectionString)
+                    {
+                        ConnectTimeout = 3
+                    };
+                    using var directConn = new SqlConnection(fastBuilder.ConnectionString);
+                    directConn.Open();
+                    EnsureSchemaCreated(directConn);
+                    EnsureSeedData(directConn);
+                    ActiveServerName = string.IsNullOrWhiteSpace(fastBuilder.DataSource)
+                        ? "localhost"
+                        : fastBuilder.DataSource;
+                    statusMessage = $"SQL Server ({ActiveServerName}) & CSDL {targetDb} sẵn sàng.";
+                    return true;
+                }
+                catch
+                {
+                    // Fallback sang dò từng SQL instance qua master để tự tạo CSDL nếu chưa có.
+                }
+
+                var candidates = new List<string>();
+                void AddCandidate(string? server)
+                {
+                    if (string.IsNullOrWhiteSpace(server)) return;
+                    if (!candidates.Exists(s => string.Equals(s, server, StringComparison.OrdinalIgnoreCase)))
+                        candidates.Add(server);
+                }
+
+                AddCandidate(baseBuilder.DataSource);
+                AddCandidate("localhost");
+                AddCandidate(@".\SQLEXPRESS");
+                AddCandidate(@"(localdb)\MSSQLLocalDB");
+                AddCandidate(@"localhost\SQLEXPRESS");
+                AddCandidate(".");
+
+                string lastError = "Không tìm thấy SQL Server instance.";
+                foreach (string server in candidates)
+                {
+                    try
+                    {
+                        var masterBuilder = new SqlConnectionStringBuilder
+                        {
+                            DataSource = server,
+                            InitialCatalog = "master",
+                            IntegratedSecurity = true,
+                            TrustServerCertificate = true,
+                            ConnectTimeout = 3
+                        };
+
+                        using (var masterConn = new SqlConnection(masterBuilder.ConnectionString))
+                        {
+                            masterConn.Open();
+                            string safeDbIdent = targetDb.Replace("]", "]]");
+                            string createDbSql = $@"
+IF DB_ID(@DbName) IS NULL
+BEGIN
+    CREATE DATABASE [{safeDbIdent}];
+END";
+                            using var createCmd = new SqlCommand(createDbSql, masterConn);
+                            createCmd.Parameters.AddWithValue("@DbName", targetDb);
+                            createCmd.ExecuteNonQuery();
+                        }
+
+                        var appBuilder = new SqlConnectionStringBuilder
+                        {
+                            DataSource = server,
+                            InitialCatalog = targetDb,
+                            IntegratedSecurity = true,
+                            TrustServerCertificate = true
+                        };
+
+                        using (var appConn = new SqlConnection(appBuilder.ConnectionString))
+                        {
+                            appConn.Open();
+                            EnsureSchemaCreated(appConn);
+                            EnsureSeedData(appConn);
+                        }
+
+                        DefaultConnectionString = appBuilder.ConnectionString;
+                        ActiveServerName = server;
+                        statusMessage = $"Đã tự động kết nối SQL Server ({server}) & đồng bộ CSDL {targetDb}.";
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        lastError = $"{server}: {ex.Message}";
+                    }
+                }
+
+                statusMessage = $"Không thể kết nối SQL Server ({lastError}).";
+                return false;
+            }
+        }
+
+        private static void EnsureSchemaCreated(SqlConnection conn)
+        {
+            string[] ddlBatches =
+            {
+                @"
+IF OBJECT_ID(N'dbo.CaLam', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CaLam
+    (
+        MaCa       VARCHAR(20)  PRIMARY KEY,
+        TenCa      NVARCHAR(50) NOT NULL,
+        GioBatDau  TIME         NOT NULL,
+        GioKetThuc TIME         NOT NULL,
+        CONSTRAINT CK_CaLam_Gio CHECK (GioKetThuc > GioBatDau)
+    );
+END",
+                @"
+IF OBJECT_ID(N'dbo.NhanVien', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhanVien
+    (
+        MaNV        VARCHAR(20)    PRIMARY KEY,
+        Ten         NVARCHAR(100)  NOT NULL,
+        MatKhauHash VARCHAR(255)   NOT NULL,
+        ChucVu      NVARCHAR(20)   NOT NULL CONSTRAINT DF_NhanVien_ChucVu DEFAULT N'NhanVien',
+        MucLuong    DECIMAL(18, 2) NOT NULL CONSTRAINT DF_NhanVien_MucLuong DEFAULT 8000000,
+        CONSTRAINT CK_NhanVien_ChucVu   CHECK (ChucVu IN (N'NhanVien', N'Admin')),
+        CONSTRAINT CK_NhanVien_MucLuong CHECK (MucLuong >= 0)
+    );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.NhanVien', N'MucLuong') IS NULL
+        ALTER TABLE dbo.NhanVien ADD MucLuong DECIMAL(18, 2) NOT NULL CONSTRAINT DF_NhanVien_MucLuong DEFAULT 8000000;
+END",
+                @"
+IF OBJECT_ID(N'dbo.ChamCong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ChamCong
+    (
+        ID           INT IDENTITY(1,1) PRIMARY KEY,
+        MaNV         VARCHAR(20)       NOT NULL,
+        NgayChamCong DATE              NOT NULL,
+        GioVao       DATETIME2         NULL,
+        GioRa        DATETIME2         NULL,
+        IP           VARCHAR(45)       NULL,
+        TrangThai    NVARCHAR(30)      NOT NULL CONSTRAINT DF_ChamCong_TrangThai DEFAULT N'DungGio',
+        MaCa         VARCHAR(20)       NOT NULL CONSTRAINT DF_ChamCong_MaCa DEFAULT 'HC',
+        AnhCheckIn   NVARCHAR(255)     NULL,
+        CONSTRAINT FK_ChamCong_NhanVien  FOREIGN KEY (MaNV) REFERENCES dbo.NhanVien(MaNV),
+        CONSTRAINT FK_ChamCong_CaLam     FOREIGN KEY (MaCa) REFERENCES dbo.CaLam(MaCa),
+        CONSTRAINT UQ_ChamCong_MaNV_Ngay UNIQUE (MaNV, NgayChamCong),
+        CONSTRAINT CK_ChamCong_TrangThai CHECK (TrangThai IN (N'DungGio', N'DiMuon', N'ChuaCheckOut'))
+    );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.ChamCong', N'MaCa') IS NULL
+        ALTER TABLE dbo.ChamCong ADD MaCa VARCHAR(20) NOT NULL CONSTRAINT DF_ChamCong_MaCa_Upd DEFAULT 'HC';
+    IF COL_LENGTH(N'dbo.ChamCong', N'AnhCheckIn') IS NULL
+        ALTER TABLE dbo.ChamCong ADD AnhCheckIn NVARCHAR(255) NULL;
+END",
+                @"
+IF OBJECT_ID(N'dbo.BangLuong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.BangLuong
+    (
+        ID               INT IDENTITY(1,1) PRIMARY KEY,
+        MaNV             VARCHAR(20)       NOT NULL,
+        Thang            INT               NOT NULL,
+        Nam              INT               NOT NULL,
+        MucLuongCoBan    DECIMAL(18, 2)    NOT NULL,
+        SoNgayCongChuan  INT               NOT NULL CONSTRAINT DF_BangLuong_CongChuan DEFAULT 26,
+        SoNgayCong       INT               NOT NULL CONSTRAINT DF_BangLuong_NgayCong DEFAULT 0,
+        TongGioLam       DECIMAL(10, 2)    NOT NULL CONSTRAINT DF_BangLuong_TongGio DEFAULT 0,
+        SoLanDiMuon      INT               NOT NULL CONSTRAINT DF_BangLuong_DiMuon DEFAULT 0,
+        GioTangCa        DECIMAL(10, 2)    NOT NULL CONSTRAINT DF_BangLuong_TangCa DEFAULT 0,
+        LuongNgayCong    DECIMAL(18, 2)    NOT NULL CONSTRAINT DF_BangLuong_LuongNgayCong DEFAULT 0,
+        TienTangCa       DECIMAL(18, 2)    NOT NULL CONSTRAINT DF_BangLuong_TienTangCa DEFAULT 0,
+        TienPhatDiMuon   DECIMAL(18, 2)    NOT NULL CONSTRAINT DF_BangLuong_TienPhat DEFAULT 0,
+        ThucLinh         DECIMAL(18, 2)    NOT NULL CONSTRAINT DF_BangLuong_ThucLinh DEFAULT 0,
+        NgayTinhLuong    DATETIME2         NOT NULL CONSTRAINT DF_BangLuong_NgayTinh DEFAULT SYSDATETIME(),
+        CONSTRAINT FK_BangLuong_NhanVien     FOREIGN KEY (MaNV) REFERENCES dbo.NhanVien(MaNV),
+        CONSTRAINT UQ_BangLuong_MaNV_Thang_Nam UNIQUE (MaNV, Thang, Nam),
+        CONSTRAINT CK_BangLuong_Thang        CHECK (Thang BETWEEN 1 AND 12),
+        CONSTRAINT CK_BangLuong_Nam          CHECK (Nam BETWEEN 2000 AND 2100)
+    );
+END"
+            };
+
+            foreach (string batch in ddlBatches)
+            {
+                using var cmd = new SqlCommand(batch, conn);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
         public void EnsureSeedData()
         {
             using SqlConnection conn = GetConnection();
             conn.Open();
+            EnsureSeedData(conn);
+        }
 
+        private static void EnsureSeedData(SqlConnection conn)
+        {
             EnsureShift(conn, "HC", "Ca hành chính", new TimeSpan(8, 0, 0), new TimeSpan(17, 0, 0));
             EnsureShift(conn, "CS", "Ca sáng", new TimeSpan(7, 30, 0), new TimeSpan(11, 30, 0));
             EnsureShift(conn, "CC", "Ca chiều", new TimeSpan(13, 0, 0), new TimeSpan(17, 30, 0));

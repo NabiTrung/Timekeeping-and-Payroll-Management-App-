@@ -22,10 +22,12 @@ namespace QuanLyChamCong
             _maNV = maNV;
             _sessionToken = sessionToken;
             InitializeLayout();
+            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = "Đổi mật khẩu";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -98,6 +100,10 @@ namespace QuanLyChamCong
             Controls.Add(body);
             Controls.Add(header);
             AcceptButton = _btnLuu;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private static TextBox AddPassField(Control parent, string label, ref int y)

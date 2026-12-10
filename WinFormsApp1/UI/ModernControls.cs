@@ -44,11 +44,13 @@ namespace QuanLyChamCong.UI
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
+            float scale = DeviceDpi / 96f;
+            float radius = CornerRadius * scale;
             var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
 
-            using GraphicsPath path = CreateRoundedPath(rect, CornerRadius);
+            using GraphicsPath path = CreateRoundedPath(rect, radius);
             using (var fillBrush = new SolidBrush(CardColor))
             {
                 e.Graphics.FillPath(fillBrush, path);
@@ -59,7 +61,7 @@ namespace QuanLyChamCong.UI
                 GraphicsState state = e.Graphics.Save();
                 e.Graphics.SetClip(path);
                 using var accentBrush = new SolidBrush(AccentColor.Value);
-                e.Graphics.FillRectangle(accentBrush, 0, 0, 5, Height);
+                e.Graphics.FillRectangle(accentBrush, 0, 0, Math.Max(4, (int)Math.Round(5 * scale)), Height);
                 e.Graphics.Restore(state);
             }
 
@@ -180,8 +182,9 @@ namespace QuanLyChamCong.UI
                 fill = HoverColor;
             }
 
+            float radius = CornerRadius * (DeviceDpi / 96f);
             var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            using GraphicsPath path = RoundedPanel.CreateRoundedPath(rect, CornerRadius);
+            using GraphicsPath path = RoundedPanel.CreateRoundedPath(rect, radius);
             using (var brush = new SolidBrush(fill))
             {
                 g.FillPath(brush, path);
