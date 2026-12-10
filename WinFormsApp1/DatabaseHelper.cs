@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Text;
 using Microsoft.Data.SqlClient;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
@@ -507,6 +508,53 @@ WHERE MaNV = @MaNV AND MatKhauHash = @MatKhauCu;";
             cmdUpdate.ExecuteNonQuery();
 
             return (true, "NONE", "Đổi mật khẩu thành công.");
+        }
+
+        public (bool Success, string ErrorCode, string Message) QuenMatKhau(
+            string maNV,
+            string ten,
+            string matKhauMoi)
+        {
+            static string NormalizeName(string value)
+            {
+                string[] parts = value.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                return string.Join(" ", parts).Normalize(NormalizationForm.FormC);
+            }
+
+            if (string.IsNullOrWhiteSpace(maNV) || string.IsNullOrWhiteSpace(ten))
+                return (false, "MISSING_FIELD", "Vui lòng nhập đầy đủ mã nhân viên và họ tên đã đăng ký.");
+
+            if (string.IsNullOrWhiteSpace(matKhauMoi) || matKhauMoi.Length < 6)
+                return (false, "WEAK_PASSWORD", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+
+            string cleanMaNV = maNV.Trim();
+
+            using SqlConnection conn = GetConnection();
+            conn.Open();
+
+            string? dbTen;
+            const string selectSql = "SELECT Ten FROM dbo.NhanVien WHERE MaNV = @MaNV";
+            using (var cmdSelect = new SqlCommand(selectSql, conn))
+            {
+                cmdSelect.Parameters.AddWithValue("@MaNV", cleanMaNV);
+                object? val = cmdSelect.ExecuteScalar();
+                dbTen = val == null || val == DBNull.Value ? null : val.ToString();
+            }
+
+            if (string.IsNullOrWhiteSpace(dbTen) ||
+                !string.Equals(NormalizeName(dbTen), NormalizeName(ten), StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "INVALID_VERIFICATION", "Mã nhân viên hoặc họ tên đã đăng ký không chính xác.");
+            }
+
+            string newHash = PasswordHelper.BamMatKhau(matKhauMoi);
+            const string updateSql = "UPDATE dbo.NhanVien SET MatKhauHash = @Hash WHERE MaNV = @MaNV";
+            using var cmdUpdate = new SqlCommand(updateSql, conn);
+            cmdUpdate.Parameters.AddWithValue("@Hash", newHash);
+            cmdUpdate.Parameters.AddWithValue("@MaNV", cleanMaNV);
+            cmdUpdate.ExecuteNonQuery();
+
+            return (true, "NONE", "Khôi phục mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.");
         }
 
         public bool DatLaiMatKhau(string maNV, string matKhauMoi)

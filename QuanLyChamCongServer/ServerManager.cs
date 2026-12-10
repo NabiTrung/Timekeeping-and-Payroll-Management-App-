@@ -182,6 +182,9 @@ namespace QuanLyChamCongServer
                 case TcpActions.Register:
                     return XuLyDangKy(request);
 
+                case TcpActions.ForgotPassword:
+                    return XuLyQuenMatKhau(request);
+
                 case TcpActions.Logout:
                     return XuLyDangXuat(request);
             }
@@ -360,6 +363,47 @@ namespace QuanLyChamCongServer
             catch (Exception ex)
             {
                 Log("ERR", "Lỗi đổi mật khẩu: " + ex.Message);
+                return TaoResponse(request.RequestId, false, "INTERNAL_ERROR", ex.Message);
+            }
+        }
+
+        private ResponsePacket XuLyQuenMatKhau(RequestPacket request)
+        {
+            string? maNV = LayChuoi(request, "maNV") ?? request.MaNV;
+            string? ten = LayChuoi(request, "ten");
+            string? matKhauMoi = LayChuoi(request, "matKhauMoi");
+
+            if (string.IsNullOrWhiteSpace(maNV) ||
+                string.IsNullOrWhiteSpace(ten) ||
+                string.IsNullOrWhiteSpace(matKhauMoi))
+            {
+                return TaoResponse(
+                    request.RequestId,
+                    false,
+                    "MISSING_FIELD",
+                    "Vui lòng nhập đầy đủ mã nhân viên, họ tên đã đăng ký và mật khẩu mới.");
+            }
+
+            try
+            {
+                var db = new DatabaseHelper();
+                var res = db.QuenMatKhau(maNV, ten, matKhauMoi);
+                if (res.Success)
+                {
+                    SessionManager.XoaSessionTheoMaNV(maNV);
+                    TrangThaiThayDoi?.Invoke();
+                    Log("OK", $"Khôi phục mật khẩu thành công cho {maNV.Trim()}.");
+                }
+                else
+                {
+                    Log("WARN", $"Khôi phục mật khẩu thất bại cho {maNV.Trim()}: {res.ErrorCode}");
+                }
+
+                return TaoResponse(request.RequestId, res.Success, res.ErrorCode, res.Message);
+            }
+            catch (Exception ex)
+            {
+                Log("ERR", "Lỗi khôi phục mật khẩu: " + ex.Message);
                 return TaoResponse(request.RequestId, false, "INTERNAL_ERROR", ex.Message);
             }
         }

@@ -11,6 +11,7 @@ namespace QuanLyChamCong.Models
         public const string Register = "REGISTER";
         public const string Logout = "LOGOUT";
         public const string ChangePassword = "CHANGE_PASSWORD";
+        public const string ForgotPassword = "FORGOT_PASSWORD";
         public const string GetShifts = "GET_SHIFTS";
         public const string GetTodayStatus = "GET_TODAY_STATUS";
         public const string CheckIn = "CHECKIN";
@@ -112,6 +113,13 @@ namespace QuanLyChamCong.Models
     public class ChangePasswordRequestData
     {
         public string MatKhauCu { get; set; } = string.Empty;
+        public string MatKhauMoi { get; set; } = string.Empty;
+    }
+
+    public class ForgotPasswordRequestData
+    {
+        public string MaNV { get; set; } = string.Empty;
+        public string Ten { get; set; } = string.Empty;
         public string MatKhauMoi { get; set; } = string.Empty;
     }
 

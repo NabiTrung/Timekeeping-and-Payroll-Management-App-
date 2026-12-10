@@ -93,6 +93,9 @@ namespace QuanLyChamCong.Tests
                 var reg = new FormDangKy();
                 Capture(reg, "03_Client_DangKy.png");
 
+                var forgot = new FormQuenMatKhau("NV001");
+                Capture(forgot, "07_Client_QuenMatKhau.png");
+
                 var cc = new FormChamCong("NV001", "Nguyễn Văn An", "Admin", 10_400_000m, "");
                 Capture(cc, "04_Client_ChamCong.png", () => cc.ApplyDemoVisualState());
 
@@ -102,7 +105,7 @@ namespace QuanLyChamCong.Tests
                 var admin = new FormAdmin("ADMIN", "Quản trị viên", "");
                 Capture(admin, "06_Client_Admin.png", () => admin.ApplyDemoVisualState(), checkGdiStability: true);
 
-                Console.WriteLine("Rendered 6 UI screenshots to: " + outDir);
+                Console.WriteLine("Rendered 7 UI screenshots to: " + outDir);
                 return 0;
             }
             catch (Exception ex)
@@ -115,7 +118,7 @@ namespace QuanLyChamCong.Tests
         private static async Task<int> RunEndToEndTestsAsync()
         {
             int passed = 0;
-            int total = 19;
+            int total = 20;
             ServerManager? server = null;
             Task? serverTask = null;
             string tempExcel1 = Path.Combine(Path.GetTempPath(), $"test_emp_{Guid.NewGuid():N}.xlsx");
@@ -404,6 +407,60 @@ namespace QuanLyChamCong.Tests
                     !afterLogout.Success &&
                     afterLogout.ErrorCode == "UNAUTHORIZED",
                     "18. IPFilter + LOGOUT session invalidation");
+
+                // 19. FORGOT_PASSWORD verification, session revoke & new login
+                ResponsePacket preResetLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login,
+                    null,
+                    TestMaNV,
+                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "999999" });
+                string preResetToken = preResetLogin.DeserializeData<LoginResponseData>()?.SessionToken ?? string.Empty;
+
+                ResponsePacket badForgot = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ForgotPassword,
+                    null,
+                    TestMaNV,
+                    new ForgotPasswordRequestData
+                    {
+                        MaNV = TestMaNV,
+                        Ten = "Sai Họ Tên",
+                        MatKhauMoi = "888888"
+                    });
+
+                ResponsePacket okForgot = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ForgotPassword,
+                    null,
+                    TestMaNV,
+                    new ForgotPasswordRequestData
+                    {
+                        MaNV = TestMaNV,
+                        Ten = "  nhân viên   đã sửa ",
+                        MatKhauMoi = "888888"
+                    });
+
+                ResponsePacket revokedCheck = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, preResetToken, TestMaNV);
+                ResponsePacket oldLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login,
+                    null,
+                    TestMaNV,
+                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "999999" });
+                ResponsePacket newLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login,
+                    null,
+                    TestMaNV,
+                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "888888" });
+
+                Assert(
+                    preResetLogin.Success &&
+                    !string.IsNullOrWhiteSpace(preResetToken) &&
+                    !badForgot.Success &&
+                    badForgot.ErrorCode == "INVALID_VERIFICATION" &&
+                    okForgot.Success &&
+                    !revokedCheck.Success &&
+                    revokedCheck.ErrorCode == "UNAUTHORIZED" &&
+                    !oldLogin.Success &&
+                    newLogin.Success,
+                    "19. FORGOT_PASSWORD verification, session revoke & new login");
 
                 Console.WriteLine();
                 Console.WriteLine($"ALL {passed}/{total} END-TO-END TESTS PASSED!");
