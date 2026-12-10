@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="QuanLyChamCongServer/QuanLyChamCongServer.csproj" />
+  <Project Path="WinFormsApp1/QuanLyChamCong.csproj" />
+  <Project Path="QuanLyChamCong.Tests/QuanLyChamCong.Tests.csproj" />
+</Solution>
