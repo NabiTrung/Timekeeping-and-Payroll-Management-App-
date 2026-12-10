@@ -60,46 +60,71 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = $"Quản trị hệ thống (Admin) — {_adminTen}";
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1260, 760);
-            MinimumSize = new Size(1060, 660);
+            ClientSize = new Size(1200, 700);
+            MinimumSize = new Size(1000, 620);
             BackColor = UiTheme.Canvas;
             Font = UiTheme.FontBody;
 
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 66,
+                Height = 78,
                 BackColor = UiTheme.Navy,
-                Padding = new Padding(20, 12, 20, 12)
+                Padding = new Padding(20, 10, 20, 10)
             };
 
-            header.Controls.Add(new Label
+            var headerGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.Transparent
+            };
+            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 106F));
+            headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            var titleStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Transparent
+            };
+            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
+
+            titleStack.Controls.Add(new Label
             {
                 Text = "BẢNG ĐIỀU KHIỂN QUẢN TRỊ VIÊN (ADMIN)",
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(22, 10)
-            });
+                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.BottomLeft
+            }, 0, 0);
 
-            header.Controls.Add(new Label
+            titleStack.Controls.Add(new Label
             {
                 Text = "Quản lý nhân viên & Mức lương (MucLuong)  •  Tính & Chốt bảng lương toàn công ty  •  Thống kê chấm công",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Font = UiTheme.FontSmall,
-                AutoSize = true,
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
                 UseMnemonic = false,
-                Location = new Point(23, 37)
-            });
+                TextAlign = ContentAlignment.TopLeft
+            }, 0, 1);
 
             var closeWrap = new Panel
             {
-                Dock = DockStyle.Right,
-                Width = 98,
+                Dock = DockStyle.Fill,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 3, 0, 3)
+                Padding = new Padding(8, 6, 0, 6)
             };
             var btnClose = new ModernButton
             {
@@ -110,7 +135,10 @@ namespace QuanLyChamCong
             };
             btnClose.Click += (_, _) => Close();
             closeWrap.Controls.Add(btnClose);
-            header.Controls.Add(closeWrap);
+
+            headerGrid.Controls.Add(titleStack, 0, 0);
+            headerGrid.Controls.Add(closeWrap, 1, 0);
+            header.Controls.Add(headerGrid);
 
             var tabs = new TabControl
             {
@@ -133,6 +161,11 @@ namespace QuanLyChamCong
 
             Controls.Add(tabs);
             Controls.Add(header);
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private void BuildEmployeesTab(TabPage tab)
@@ -334,7 +367,7 @@ namespace QuanLyChamCong
             var kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 86,
+                Height = 94,
                 ColumnCount = 4,
                 RowCount = 1
             };
@@ -481,7 +514,7 @@ namespace QuanLyChamCong
                 BackColor = Color.Transparent
             };
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             inner.Controls.Add(new Label { Text = title, Dock = DockStyle.Fill, Font = UiTheme.FontSmall, ForeColor = UiTheme.TextSecondary, UseMnemonic = false }, 0, 0);
@@ -501,6 +534,7 @@ namespace QuanLyChamCong
 
         private async void FormAdmin_Load(object? sender, EventArgs e)
         {
+            UiTheme.ApplyDpiPolish(this);
             if (string.IsNullOrWhiteSpace(_sessionToken))
                 return;
 

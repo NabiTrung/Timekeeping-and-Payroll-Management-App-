@@ -71,10 +71,11 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = $"Lịch sử chấm công & Bảng lương tự động — {TenNV} ({MaNV})";
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1240, 760);
-            MinimumSize = new Size(1060, 660);
+            ClientSize = new Size(1180, 700);
+            MinimumSize = new Size(1000, 620);
             BackColor = UiTheme.Canvas;
             Font = UiTheme.FontBody;
 
@@ -82,19 +83,42 @@ namespace QuanLyChamCong
             var topBar = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 70,
+                Height = 78,
                 BackColor = UiTheme.Navy,
-                Padding = new Padding(20, 12, 20, 12)
+                Padding = new Padding(20, 10, 20, 10)
             };
+
+            var topGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.Transparent
+            };
+            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 106F));
+            topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+            var titleStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Transparent
+            };
+            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
 
             var lblTitle = new Label
             {
                 Text = $"LỊCH SỬ CHẤM CÔNG & PHIẾU LƯƠNG — {TenNV.ToUpperInvariant()} ({MaNV})",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                AutoSize = true,
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
                 UseMnemonic = false,
-                Location = new Point(20, 12)
+                TextAlign = ContentAlignment.BottomLeft
             };
 
             var lblSub = new Label
@@ -102,16 +126,20 @@ namespace QuanLyChamCong
                 Text = "Nhấp đúp vào dòng có đường dẫn ảnh để xem ảnh Check-In  •  Số liệu lương tính tự động từ MucLuong",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Font = UiTheme.FontSmall,
-                AutoSize = true,
-                Location = new Point(21, 39)
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.TopLeft
             };
+
+            titleStack.Controls.Add(lblTitle, 0, 0);
+            titleStack.Controls.Add(lblSub, 0, 1);
 
             var closeWrap = new Panel
             {
-                Dock = DockStyle.Right,
-                Width = 98,
+                Dock = DockStyle.Fill,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 4, 0, 4)
+                Padding = new Padding(8, 6, 0, 6)
             };
             var btnDong = new ModernButton
             {
@@ -123,9 +151,9 @@ namespace QuanLyChamCong
             btnDong.Click += (_, _) => Close();
             closeWrap.Controls.Add(btnDong);
 
-            topBar.Controls.Add(closeWrap);
-            topBar.Controls.Add(lblSub);
-            topBar.Controls.Add(lblTitle);
+            topGrid.Controls.Add(titleStack, 0, 0);
+            topGrid.Controls.Add(closeWrap, 1, 0);
+            topBar.Controls.Add(topGrid);
 
             var body = new Panel
             {
@@ -247,7 +275,7 @@ namespace QuanLyChamCong
             var kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 88,
+                Height = 96,
                 ColumnCount = 5,
                 RowCount = 1,
                 BackColor = Color.Transparent
@@ -404,6 +432,11 @@ namespace QuanLyChamCong
 
             Controls.Add(body);
             Controls.Add(topBar);
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private static Label AddKpiCard(TableLayoutPanel grid, int col, string title, string val, Color accent)
@@ -424,7 +457,7 @@ namespace QuanLyChamCong
                 BackColor = Color.Transparent
             };
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             inner.Controls.Add(new Label
@@ -484,6 +517,7 @@ namespace QuanLyChamCong
 
         private async void FormLichSu_Load(object? sender, EventArgs e)
         {
+            UiTheme.ApplyDpiPolish(this);
             _isInitializing = false;
             if (!string.IsNullOrWhiteSpace(SessionToken))
                 await TaiDuLieuAsync();

@@ -45,9 +45,14 @@ namespace QuanLyChamCongServer
             {
                 try
                 {
-                    var db = new DatabaseHelper();
-                    db.EnsureSeedData();
-                    Log("OK", "Kết nối SQL Server & đồng bộ dữ liệu mẫu thành công.");
+                    if (DatabaseHelper.TryAutoConfigureAndInitDatabase(out string dbStatus))
+                    {
+                        Log("OK", dbStatus);
+                    }
+                    else
+                    {
+                        Log("WARN", "Cảnh báo SQL Server khi khởi động: " + dbStatus);
+                    }
                 }
                 catch (Exception sqlEx)
                 {

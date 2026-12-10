@@ -23,10 +23,12 @@ namespace WinFormsApp1
         public Form1()
         {
             InitializeLayout();
+            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = "Đăng nhập — Hệ thống Quản lý Chấm công";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -266,6 +268,10 @@ namespace WinFormsApp1
             Controls.Add(leftPanel);
 
             AcceptButton = _btnDangNhap;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private bool ApplyServerEndpointFromInputs()

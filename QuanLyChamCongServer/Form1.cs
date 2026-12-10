@@ -36,10 +36,11 @@ namespace QuanLyChamCongServer
 
         private void InitializeLayout()
         {
+            SuspendLayout();
             Text = "QuanLyChamCong Server — Trung tâm điều khiển TCP/JSON";
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(980, 640);
-            MinimumSize = new Size(860, 560);
+            ClientSize = new Size(1020, 640);
+            MinimumSize = new Size(900, 560);
             BackColor = UiTheme.Canvas;
             Font = UiTheme.FontBody;
 
@@ -47,26 +48,49 @@ namespace QuanLyChamCongServer
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 68,
-                Width = 980,
+                Height = 78,
                 BackColor = UiTheme.Navy,
-                Padding = new Padding(22, 12, 22, 12)
+                Padding = new Padding(18, 10, 18, 10)
             };
+
+            var headerGrid = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 3,
+                RowCount = 1,
+                BackColor = Color.Transparent
+            };
+            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54F));
+            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 186F));
+            headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             var logo = new BrandLogoPanel
             {
-                Size = new Size(42, 42),
-                Location = new Point(22, 13)
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 2, 10, 2)
             };
+
+            var titleStack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 2,
+                BackColor = Color.Transparent
+            };
+            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
+            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
 
             var lblTitle = new Label
             {
                 Text = "SERVER QUẢN LÝ CHẤM CÔNG & TÍNH LƯƠNG",
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
-                AutoSize = true,
+                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
                 UseMnemonic = false,
-                Location = new Point(74, 10)
+                TextAlign = ContentAlignment.BottomLeft
             };
 
             var lblSub = new Label
@@ -74,16 +98,20 @@ namespace QuanLyChamCongServer
                 Text = "Giao thức TCP/JSON (Line-Delimited)  •  SQL Server Engine  •  Cổng mặc định 8888",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Font = UiTheme.FontSmall,
-                AutoSize = true,
-                Location = new Point(75, 37)
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                UseMnemonic = false,
+                TextAlign = ContentAlignment.TopLeft
             };
+
+            titleStack.Controls.Add(lblTitle, 0, 0);
+            titleStack.Controls.Add(lblSub, 0, 1);
 
             var pillHost = new Panel
             {
-                Dock = DockStyle.Right,
-                Width = 180,
+                Dock = DockStyle.Fill,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 6, 0, 6)
+                Padding = new Padding(8, 7, 0, 7)
             };
 
             _pillStatus = new StatusPillLabel
@@ -93,10 +121,10 @@ namespace QuanLyChamCongServer
             _pillStatus.SetState("● ĐANG DỪNG", UiTheme.RoseSoft, UiTheme.RoseText);
             pillHost.Controls.Add(_pillStatus);
 
-            header.Controls.Add(pillHost);
-            header.Controls.Add(logo);
-            header.Controls.Add(lblTitle);
-            header.Controls.Add(lblSub);
+            headerGrid.Controls.Add(logo, 0, 0);
+            headerGrid.Controls.Add(titleStack, 1, 0);
+            headerGrid.Controls.Add(pillHost, 2, 0);
+            header.Controls.Add(headerGrid);
 
             // Body container
             var body = new Panel
@@ -110,7 +138,7 @@ namespace QuanLyChamCongServer
             var kpiGrid = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 96,
+                Height = 104,
                 ColumnCount = 4,
                 RowCount = 1,
                 BackColor = Color.Transparent,
@@ -129,7 +157,7 @@ namespace QuanLyChamCongServer
             var controlCard = new RoundedPanel
             {
                 Dock = DockStyle.Top,
-                Height = 76,
+                Height = 82,
                 Padding = new Padding(14, 14, 14, 14),
                 Margin = new Padding(0, 10, 0, 12)
             };
@@ -253,6 +281,11 @@ namespace QuanLyChamCongServer
 
             Controls.Add(body);
             Controls.Add(header);
+
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private static Label AddKpiCard(TableLayoutPanel grid, int col, string title, string initialVal, Color accent)
@@ -273,7 +306,7 @@ namespace QuanLyChamCongServer
                 BackColor = Color.Transparent
             };
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 22F));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             var lblTitle = new Label
@@ -303,6 +336,7 @@ namespace QuanLyChamCongServer
 
         private void Form1_Shown(object? sender, EventArgs e)
         {
+            UiTheme.ApplyDpiPolish(this);
             CheckSqlConnection();
             AppendLog("INFO", "Sẵn sàng. Nhấn 'Bắt đầu Server' để mở cổng TCP 8888.");
         }
@@ -311,18 +345,17 @@ namespace QuanLyChamCongServer
         {
             try
             {
-                var db = new DatabaseHelper();
-                if (db.KiemTraKetNoi(out string err))
+                if (DatabaseHelper.TryAutoConfigureAndInitDatabase(out string status))
                 {
-                    _lblSqlVal.Text = "Sẵn sàng (localhost)";
+                    _lblSqlVal.Text = $"Sẵn sàng ({DatabaseHelper.ActiveServerName})";
                     _lblSqlVal.ForeColor = UiTheme.EmeraldText;
-                    AppendLog("OK", "SQL Server localhost:QuanLyChamCong kết nối bình thường.");
+                    AppendLog("OK", status);
                 }
                 else
                 {
                     _lblSqlVal.Text = "Mất kết nối";
                     _lblSqlVal.ForeColor = UiTheme.RoseText;
-                    AppendLog("ERR", "Không kết nối được SQL Server: " + err);
+                    AppendLog("ERR", status);
                 }
             }
             catch (Exception ex)
