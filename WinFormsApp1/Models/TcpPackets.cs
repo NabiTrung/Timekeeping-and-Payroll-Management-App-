@@ -23,6 +23,7 @@ namespace QuanLyChamCong.Models
         public const string GetPayrollHistory = "GET_PAYROLL_HISTORY";
         public const string GetEmployees = "GET_EMPLOYEES";
         public const string UpdateEmployee = "UPDATE_EMPLOYEE";
+        public const string DeleteEmployee = "DELETE_EMPLOYEE";
         public const string ResetPassword = "RESET_PASSWORD";
         public const string GetPasswordResetLogs = "GET_PASSWORD_RESET_LOGS";
         public const string ReviewPasswordReset = "REVIEW_PASSWORD_RESET";

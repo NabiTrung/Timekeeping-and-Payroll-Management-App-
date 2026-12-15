@@ -212,7 +212,7 @@ namespace QuanLyChamCong
             _txtSearchEmp = new TextBox
             {
                 Location = new Point(0, 6),
-                Size = new Size(340, 29),
+                Size = new Size(260, 29),
                 Font = UiTheme.FontBody,
                 PlaceholderText = "Tìm theo mã NV hoặc họ tên..."
             };
@@ -221,8 +221,8 @@ namespace QuanLyChamCong
             var btnRefreshEmp = new ModernButton
             {
                 Text = "⟳ Tải lại",
-                Size = new Size(105, 32),
-                Location = new Point(352, 4),
+                Size = new Size(100, 32),
+                Location = new Point(272, 4),
                 BaseColor = UiTheme.Primary,
                 HoverColor = UiTheme.PrimaryDark,
                 Font = UiTheme.FontSmallBold
@@ -233,7 +233,7 @@ namespace QuanLyChamCong
             {
                 Text = "+ Tạo NV",
                 Size = new Size(105, 32),
-                Location = new Point(465, 4),
+                Location = new Point(380, 4),
                 BaseColor = UiTheme.Emerald,
                 HoverColor = UiTheme.EmeraldDark,
                 Font = UiTheme.FontSmallBold
@@ -245,6 +245,18 @@ namespace QuanLyChamCong
                     await TaiDanhSachNhanVienAsync();
             };
 
+            var btnDeleteEmp = new ModernButton
+            {
+                Text = "🗑 Xóa NV",
+                Size = new Size(105, 32),
+                Location = new Point(493, 4),
+                BaseColor = UiTheme.Rose,
+                HoverColor = UiTheme.RoseDark,
+                Font = UiTheme.FontSmallBold
+            };
+            btnDeleteEmp.Click += BtnDeleteEmp_Click;
+
+            searchBar.Controls.Add(btnDeleteEmp);
             searchBar.Controls.Add(btnAddEmp);
             searchBar.Controls.Add(btnRefreshEmp);
             searchBar.Controls.Add(_txtSearchEmp);
@@ -329,6 +341,18 @@ namespace QuanLyChamCong
             btnResetPass.Click += BtnResetPass_Click;
             rightCard.Controls.Add(btnResetPass);
             rightCard.Controls.Add(_txtResetPass);
+
+            var btnDeleteEmpDetail = new ModernButton
+            {
+                Text = "🗑  Xóa tài khoản nhân viên đang chọn",
+                Location = new Point(18, y + 72),
+                Size = new Size(420, 38),
+                BaseColor = UiTheme.Rose,
+                HoverColor = UiTheme.RoseDark,
+                Font = UiTheme.FontSmallBold
+            };
+            btnDeleteEmpDetail.Click += BtnDeleteEmp_Click;
+            rightCard.Controls.Add(btnDeleteEmpDetail);
 
             split.Controls.Add(leftCard, 0, 0);
             split.Controls.Add(rightCard, 1, 0);
@@ -786,6 +810,55 @@ namespace QuanLyChamCong
                 "Đặt lại mật khẩu",
                 MessageBoxButtons.OK,
                 res.Success ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+        }
+
+        private async void BtnDeleteEmp_Click(object? sender, EventArgs e)
+        {
+            string maNV = _txtEmpMa.Text.Trim();
+            if (string.IsNullOrWhiteSpace(maNV))
+            {
+                MessageBox.Show("Vui lòng chọn một nhân viên để xóa.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (MessageBox.Show(
+                $"Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản '{maNV}'?\n\nToàn bộ dữ liệu chấm công, đơn nghỉ phép, tăng ca và bảng lương của nhân viên này sẽ bị xóa và không thể khôi phục.",
+                "Xác nhận xóa tài khoản nhân viên",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            ResponsePacket res = await TcpClientHelper.SendRequestAsync(
+                TcpActions.DeleteEmployee,
+                _sessionToken,
+                _adminMaNV,
+                new { maNV });
+
+            if (IsDisposed)
+                return;
+
+            if (res.Success)
+            {
+                _txtEmpMa.Clear();
+                _txtEmpTen.Clear();
+                _txtEmpSalary.Clear();
+                await Task.WhenAll(
+                    TaiDanhSachNhanVienAsync(),
+                    TaiDanhSachDonNghiAsync(),
+                    TaiYeuCauQuenMatKhauAsync(),
+                    TaiDanhSachTangCaAsync(),
+                    TaiChamCongCongTyAsync(),
+                    TaiAuditLogSuaCongAsync(),
+                    TaiBangLuongCongTyAsync());
+                MessageBox.Show(res.Message, "Xóa tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                MessageBox.Show(res.FormatErrorDisplay("Không thể xóa tài khoản."), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private async Task TaiDanhSachDonNghiAsync()

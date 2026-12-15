@@ -246,6 +246,7 @@ namespace QuanLyChamCongServer
                 TcpActions.Register => XuLyDangKy(request, session),
                 TcpActions.GetEmployees => XuLyLayDanhSachNhanVien(request),
                 TcpActions.UpdateEmployee => XuLyCapNhatNhanVien(request),
+                TcpActions.DeleteEmployee => XuLyXoaNhanVien(request, session),
                 TcpActions.ResetPassword => XuLyDatLaiMatKhau(request),
                 TcpActions.GetPasswordResetLogs => XuLyLayYeuCauQuenMatKhau(request),
                 TcpActions.ReviewPasswordReset => XuLyDuyetYeuCauQuenMatKhau(request, session),
@@ -700,6 +701,32 @@ namespace QuanLyChamCongServer
                     Log("OK", $"Admin cập nhật {maNV}: {ten} | {chucVu} | Lương {mucLuong:N0} đ | Công chuẩn {soNgayCongChuan}");
 
                 return TaoResponse(request.RequestId, res.Success, res.Success ? "NONE" : "NOT_FOUND", res.Message);
+            }
+            catch (Exception ex)
+            {
+                return TaoResponse(request.RequestId, false, "INTERNAL_ERROR", ex.Message);
+            }
+        }
+
+        private ResponsePacket XuLyXoaNhanVien(RequestPacket request, SessionInfo adminSession)
+        {
+            string? maNV = LayChuoi(request, "maNV");
+            try
+            {
+                var db = new DatabaseHelper();
+                var res = db.XoaNhanVien(maNV ?? string.Empty, adminSession.MaNV);
+                if (res.Success)
+                {
+                    SessionManager.XoaSessionTheoMaNV(maNV);
+                    TrangThaiThayDoi?.Invoke();
+                    Log("OK", $"Admin {adminSession.MaNV} đã xóa tài khoản {maNV?.Trim()}.");
+                }
+                else
+                {
+                    Log("WARN", $"Admin {adminSession.MaNV} xóa tài khoản {maNV?.Trim()} thất bại: {res.ErrorCode}");
+                }
+
+                return TaoResponse(request.RequestId, res.Success, res.ErrorCode, res.Message);
             }
             catch (Exception ex)
             {

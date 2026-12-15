@@ -122,7 +122,7 @@ namespace QuanLyChamCong.Tests
         private static async Task<int> RunEndToEndTestsAsync()
         {
             int passed = 0;
-            int total = 15;
+            int total = 16;
             ServerManager? server = null;
             Task? serverTask = null;
             string tempExcel1 = Path.Combine(Path.GetTempPath(), $"test_emp_{Guid.NewGuid():N}.xlsx");
@@ -429,6 +429,31 @@ namespace QuanLyChamCong.Tests
                 ResponsePacket logoutRes = await TcpClientHelper.SendRequestAsync(TcpActions.Logout, token, TestMaNV);
                 ResponsePacket afterLogout = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, token, TestMaNV);
                 Assert(ipCheck && logoutRes.Success && !afterLogout.Success && afterLogout.ErrorCode == "UNAUTHORIZED", "15. IPFilter + LOGOUT session invalidation");
+
+                // 16. Admin Delete Employee (RBAC + Root/Self protection + Cascade delete + Session revocation)
+                ResponsePacket reLoginRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "NewPass888" });
+                string liveToken = reLoginRes.DeserializeData<LoginResponseData>()?.SessionToken ?? string.Empty;
+
+                ResponsePacket clientDelAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, liveToken, TestMaNV, new { maNV = "NV002" });
+                ResponsePacket selfDelAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, adminToken, "ADMIN", new { maNV = "ADMIN" });
+                ResponsePacket validDelRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, adminToken, "ADMIN", new { maNV = TestMaNV });
+                ResponsePacket sessionAfterDel = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.GetHistory, liveToken, TestMaNV);
+                ResponsePacket loginAfterDel = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "NewPass888" });
+
+                Assert(
+                    reLoginRes.Success && !string.IsNullOrWhiteSpace(liveToken) &&
+                    !clientDelAttempt.Success && clientDelAttempt.ErrorCode == "FORBIDDEN" &&
+                    !selfDelAttempt.Success && selfDelAttempt.ErrorCode == "CANNOT_DELETE_SELF" &&
+                    validDelRes.Success &&
+                    !sessionAfterDel.Success && sessionAfterDel.ErrorCode == "UNAUTHORIZED" &&
+                    !loginAfterDel.Success,
+                    "16. Admin Delete Employee (RBAC, self-protect, cascade & session revoke)");
 
                 Console.WriteLine();
                 Console.WriteLine($"ALL {passed}/{total} END-TO-END TESTS PASSED!");

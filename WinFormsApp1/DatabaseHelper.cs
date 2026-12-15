@@ -1456,6 +1456,78 @@ WHERE MaNV = @MaNV;";
                 : (false, "Không tìm thấy nhân viên cần cập nhật.");
         }
 
+        public (bool Success, string ErrorCode, string Message) XoaNhanVien(string maNV, string adminMaNV)
+        {
+            if (string.IsNullOrWhiteSpace(maNV))
+                return (false, "MISSING_FIELD", "Vui lòng chọn mã nhân viên cần xóa.");
+
+            string cleanMaNV = maNV.Trim();
+            string cleanAdmin = adminMaNV.Trim();
+
+            if (string.Equals(cleanMaNV, cleanAdmin, StringComparison.OrdinalIgnoreCase))
+                return (false, "CANNOT_DELETE_SELF", "Bạn không thể tự xóa tài khoản Admin đang đăng nhập.");
+
+            if (string.Equals(cleanMaNV, "ADMIN", StringComparison.OrdinalIgnoreCase))
+                return (false, "CANNOT_DELETE_ADMIN", "Không thể xóa tài khoản quản trị mặc định (ADMIN).");
+
+            using SqlConnection conn = GetConnection();
+            conn.Open();
+            using SqlTransaction tx = conn.BeginTransaction();
+            try
+            {
+                string? targetRole = null;
+                const string selSql = "SELECT ChucVu FROM dbo.NhanVien WITH (UPDLOCK) WHERE MaNV = @MaNV;";
+                using (var selCmd = new SqlCommand(selSql, conn, tx))
+                {
+                    selCmd.Parameters.AddWithValue("@MaNV", cleanMaNV);
+                    object? val = selCmd.ExecuteScalar();
+                    if (val != null && val != DBNull.Value)
+                        targetRole = val.ToString();
+                }
+
+                if (string.IsNullOrWhiteSpace(targetRole))
+                {
+                    tx.Rollback();
+                    return (false, "NOT_FOUND", $"Không tìm thấy nhân viên '{cleanMaNV}'.");
+                }
+
+                if (string.Equals(targetRole, "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    const string adminCountSql = "SELECT COUNT(1) FROM dbo.NhanVien WHERE ChucVu = N'Admin';";
+                    using var cntCmd = new SqlCommand(adminCountSql, conn, tx);
+                    int adminCount = Convert.ToInt32(cntCmd.ExecuteScalar());
+                    if (adminCount <= 1)
+                    {
+                        tx.Rollback();
+                        return (false, "CANNOT_DELETE_ADMIN", "Không thể xóa quản trị viên cuối cùng của hệ thống.");
+                    }
+                }
+
+                const string cascadeSql = @"
+DELETE FROM dbo.BangLuong WHERE MaNV = @MaNV;
+DELETE FROM dbo.ChamCong WHERE MaNV = @MaNV;
+DELETE FROM dbo.DonNghiPhep WHERE MaNV = @MaNV;
+DELETE FROM dbo.LichSuCongPhep WHERE MaNV = @MaNV;
+DELETE FROM dbo.TangCa WHERE MaNV = @MaNV;
+DELETE FROM dbo.AttendanceEditLogs WHERE MaNV = @MaNV;
+DELETE FROM dbo.PasswordResetLogs WHERE MaNV = @MaNV;
+DELETE FROM dbo.NhanVien WHERE MaNV = @MaNV;";
+                using (var delCmd = new SqlCommand(cascadeSql, conn, tx))
+                {
+                    delCmd.Parameters.AddWithValue("@MaNV", cleanMaNV);
+                    delCmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return (true, "NONE", $"Đã xóa vĩnh viễn tài khoản nhân viên '{cleanMaNV}' và toàn bộ dữ liệu liên quan.");
+            }
+            catch (Exception ex)
+            {
+                try { tx.Rollback(); } catch { }
+                return (false, "INTERNAL_ERROR", ex.Message);
+            }
+        }
+
         // ==================== LEAVE MANAGEMENT ====================
 
         public MyLeaveDataResponseDto LayDuLieuNghiPhepCuaNhanVien(string maNV)
