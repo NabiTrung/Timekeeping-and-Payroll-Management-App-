@@ -79,19 +79,23 @@ namespace QuanLyChamCong.Services
                     ("Mã nhân viên", payroll.MaNV, false, false),
                     ("Họ và tên", payroll.TenNV, false, false),
                     ("Chức vụ", payroll.ChucVu, false, false),
+                    ("Kỳ lương (chu kỳ 26 -> 25)", string.IsNullOrWhiteSpace(payroll.KyLuongLabel) ? $"{payroll.Thang:00}/{payroll.Nam}" : payroll.KyLuongLabel, false, false),
                     ("Mức lương cơ bản (MucLuong)", payroll.MucLuongCoBan, true, false),
                     ("Số ngày công chuẩn", payroll.SoNgayCongChuan, false, false),
-                    ("Số ngày công thực tế", payroll.SoNgayCong, false, false),
+                    ("Công làm việc thực tế", payroll.SoNgayCongLamViec, false, false),
+                    ("Nghỉ phép có lương (tính công)", payroll.SoNgayNghiCoLuong, false, false),
+                    ("Nghỉ không lương (không tính công)", payroll.SoNgayNghiKhongLuong, false, false),
+                    ("Tổng ngày công tính lương", payroll.SoNgayCong, false, false),
                     ("Số ngày chưa Check-Out", payroll.SoNgayChuaCheckOut, false, false),
                     ("Tổng giờ làm việc", payroll.TongGioLam, false, false),
-                    ("Số giờ tăng ca", payroll.GioTangCa, false, false),
-                    ("Số lần đi muộn", payroll.SoLanDiMuon, false, false),
+                    ("Số giờ tăng ca (Admin giao)", payroll.GioTangCa, false, false),
+                    ("Số phút đi muộn / về sớm", payroll.TongPhutDiMuonVeSom, false, false),
                     ("Đơn giá 1 ngày công", payroll.DonGiaNgay, true, false),
-                    ("Đơn giá 1 giờ làm", payroll.DonGiaGio, true, false),
-                    ("Lương theo ngày công", payroll.LuongNgayCong, true, false),
-                    ("Tiền tăng ca (150%)", payroll.TienTangCa, true, false),
-                    ("Tiền phạt đi muộn (50.000đ/lần)", -payroll.TienPhatDiMuon, true, false),
-                    ("THỰC LĨNH THÁNG", payroll.ThucLinh, true, true),
+                    ("Đơn giá 1 giờ làm (÷8)", payroll.DonGiaGio, true, false),
+                    ("Lương theo ngày công & phép CL", payroll.LuongNgayCong, true, false),
+                    ("Tiền tăng ca (OT)", payroll.TienTangCa, true, false),
+                    ("Trừ đi muộn / về sớm", -payroll.TienPhatDiMuon, true, false),
+                    ("THỰC LĨNH KỲ LƯƠNG", payroll.ThucLinh, true, true),
                     ("Trạng thái chốt lương", payroll.DaChotLuong ? $"Đã chốt ({payroll.NgayTinhLuong})" : "Tạm tính", false, false)
                 };
 
@@ -147,17 +151,17 @@ namespace QuanLyChamCong.Services
         {
             using var workbook = new XLWorkbook();
             var ws = workbook.Worksheets.Add("BangLuongCongTy");
-            int colCount = 12;
+            int colCount = 14;
 
-            ws.Cell(1, 1).Value = $"BẢNG LƯƠNG TỰ ĐỘNG TOÀN CÔNG TY - THÁNG {thang:00}/{nam}";
+            ws.Cell(1, 1).Value = $"BẢNG LƯƠNG CHU KỲ 26→25 TOÀN CÔNG TY - THÁNG {thang:00}/{nam}";
             ws.Range(1, 1, 1, colCount).Merge();
             StyleTitleRow(ws.Range(1, 1, 1, colCount));
 
             string[] headers =
             {
-                "Mã NV", "Họ tên", "Chức vụ", "Mức lương cơ bản", "Ngày công",
-                "Tổng giờ", "Giờ tăng ca", "Đi muộn (lần)", "Lương ngày công",
-                "Tiền tăng ca", "Phạt đi muộn", "Thực lĩnh"
+                "Mã NV", "Họ tên", "Chức vụ", "Mức lương CB", "Công làm + Phép CL",
+                "Nghỉ có lương", "Nghỉ KL", "Tổng giờ", "Giờ OT", "Phút muộn/sớm",
+                "Lương ngày công", "Tiền tăng ca", "Trừ muộn/sớm", "Thực lĩnh"
             };
 
             for (int c = 0; c < headers.Length; c++)
@@ -173,29 +177,31 @@ namespace QuanLyChamCong.Services
                 ws.Cell(r, 2).Value = p.TenNV;
                 ws.Cell(r, 3).Value = p.ChucVu;
                 ws.Cell(r, 4).Value = (double)p.MucLuongCoBan;
-                ws.Cell(r, 5).Value = p.SoNgayCong;
-                ws.Cell(r, 6).Value = (double)p.TongGioLam;
-                ws.Cell(r, 7).Value = (double)p.GioTangCa;
-                ws.Cell(r, 8).Value = p.SoLanDiMuon;
-                ws.Cell(r, 9).Value = (double)p.LuongNgayCong;
-                ws.Cell(r, 10).Value = (double)p.TienTangCa;
-                ws.Cell(r, 11).Value = (double)p.TienPhatDiMuon;
-                ws.Cell(r, 12).Value = (double)p.ThucLinh;
+                ws.Cell(r, 5).Value = (double)p.SoNgayCong;
+                ws.Cell(r, 6).Value = (double)p.SoNgayNghiCoLuong;
+                ws.Cell(r, 7).Value = (double)p.SoNgayNghiKhongLuong;
+                ws.Cell(r, 8).Value = (double)p.TongGioLam;
+                ws.Cell(r, 9).Value = (double)p.GioTangCa;
+                ws.Cell(r, 10).Value = p.TongPhutDiMuonVeSom;
+                ws.Cell(r, 11).Value = (double)p.LuongNgayCong;
+                ws.Cell(r, 12).Value = (double)p.TienTangCa;
+                ws.Cell(r, 13).Value = (double)p.TienPhatDiMuon;
+                ws.Cell(r, 14).Value = (double)p.ThucLinh;
 
-                foreach (int col in new[] { 4, 9, 10, 11, 12 })
+                foreach (int col in new[] { 4, 11, 12, 13, 14 })
                     ws.Cell(r, col).Style.NumberFormat.Format = "#,##0";
 
-                ws.Cell(r, 6).Style.NumberFormat.Format = "0.00";
-                ws.Cell(r, 7).Style.NumberFormat.Format = "0.00";
+                foreach (int col in new[] { 5, 6, 7, 8, 9 })
+                    ws.Cell(r, col).Style.NumberFormat.Format = "0.00";
 
                 totalPayroll += p.ThucLinh;
                 r++;
             }
 
             ws.Cell(r, 1).Value = "TỔNG CỘNG QUỸ LƯƠNG";
-            ws.Range(r, 1, r, 11).Merge();
-            ws.Cell(r, 12).Value = (double)totalPayroll;
-            ws.Cell(r, 12).Style.NumberFormat.Format = "#,##0 \"VNĐ\"";
+            ws.Range(r, 1, r, 13).Merge();
+            ws.Cell(r, 14).Value = (double)totalPayroll;
+            ws.Cell(r, 14).Style.NumberFormat.Format = "#,##0 \"VNĐ\"";
             var totalRange = ws.Range(r, 1, r, colCount);
             totalRange.Style.Font.Bold = true;
             totalRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#E0F2FE");

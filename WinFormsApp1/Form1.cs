@@ -17,7 +17,6 @@ namespace WinFormsApp1
         private TextBox _txtHost = null!;
         private TextBox _txtPort = null!;
         private ModernButton _btnDangNhap = null!;
-        private ModernButton _btnMoDangKy = null!;
         private ModernButton _btnKiemTra = null!;
         private Label _lblConnStatus = null!;
 
@@ -229,24 +228,11 @@ namespace WinFormsApp1
             };
             _btnDangNhap.Click += btnDangNhap_Click;
 
-            _btnMoDangKy = new ModernButton
-            {
-                Text = "Đăng ký tài khoản mới",
-                Location = new Point(32, 370),
-                Size = new Size(202, 40),
-                BaseColor = UiTheme.SurfaceAlt,
-                HoverColor = UiTheme.Border,
-                ForeColor = UiTheme.TextPrimary,
-                BorderColor = UiTheme.Border,
-                Font = UiTheme.FontSmallBold
-            };
-            _btnMoDangKy.Click += btnMoDangKy_Click;
-
             _btnKiemTra = new ModernButton
             {
-                Text = "Kiểm tra kết nối",
-                Location = new Point(248, 370),
-                Size = new Size(202, 40),
+                Text = "Kiểm tra kết nối tới Server",
+                Location = new Point(32, 370),
+                Size = new Size(418, 40),
                 BaseColor = UiTheme.EmeraldSoft,
                 HoverColor = Color.FromArgb(187, 247, 208),
                 ForeColor = UiTheme.EmeraldText,
@@ -257,7 +243,7 @@ namespace WinFormsApp1
 
             _lblConnStatus = new Label
             {
-                Text = "Nhấn 'Kiểm tra kết nối' để xác nhận Server đang chạy.",
+                Text = "Nhấn 'Kiểm tra kết nối' để xác nhận Server đang chạy. Tài khoản mới do Admin cấp.",
                 Font = UiTheme.FontSmall,
                 ForeColor = UiTheme.TextSecondary,
                 Location = new Point(32, 426),
@@ -266,7 +252,6 @@ namespace WinFormsApp1
 
             card.Controls.Add(_lblConnStatus);
             card.Controls.Add(_btnKiemTra);
-            card.Controls.Add(_btnMoDangKy);
             card.Controls.Add(_btnDangNhap);
             card.Controls.Add(_txtPort);
             card.Controls.Add(_txtHost);
@@ -359,7 +344,6 @@ namespace WinFormsApp1
             }
 
             _btnDangNhap.Enabled = false;
-            _btnMoDangKy.Enabled = false;
             _btnKiemTra.Enabled = false;
             _lnkQuenMatKhau.Enabled = false;
             _lblConnStatus.ForeColor = UiTheme.TextSecondary;
@@ -393,6 +377,18 @@ namespace WinFormsApp1
                     decimal mucLuong = loginData?.MucLuong ?? 8_000_000m;
                     string sessionToken = loginData?.SessionToken ?? string.Empty;
 
+                    if (loginData?.MustChangePassword == true)
+                    {
+                        using var changeDlg = new FormDoiMatKhau(maNVDangNhap, sessionToken, mandatory: true);
+                        if (changeDlg.ShowDialog(this) != DialogResult.OK)
+                        {
+                            try { await TcpClientHelper.SendRequestAsync(TcpActions.Logout, sessionToken, maNVDangNhap); } catch { }
+                            _lblConnStatus.ForeColor = UiTheme.AmberText;
+                            _lblConnStatus.Text = "Bạn cần đổi mật khẩu mới từ mật khẩu tạm trước khi vào hệ thống.";
+                            return;
+                        }
+                    }
+
                     _lblConnStatus.ForeColor = UiTheme.EmeraldText;
                     _lblConnStatus.Text = $"✓ Đăng nhập thành công: {tenNV} ({chucVu})";
 
@@ -422,23 +418,9 @@ namespace WinFormsApp1
                 if (!IsDisposed)
                 {
                     _btnDangNhap.Enabled = true;
-                    _btnMoDangKy.Enabled = true;
                     _btnKiemTra.Enabled = true;
                     _lnkQuenMatKhau.Enabled = true;
                 }
-            }
-        }
-
-        private void btnMoDangKy_Click(object? sender, EventArgs e)
-        {
-            if (!ApplyServerEndpointFromInputs())
-                return;
-
-            using var form = new FormDangKy();
-            if (form.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(form.RegisteredMaNV))
-            {
-                _txtMaNV.Text = form.RegisteredMaNV;
-                _txtMatKhau.Focus();
             }
         }
 
@@ -448,13 +430,12 @@ namespace WinFormsApp1
                 return;
 
             using var form = new FormQuenMatKhau(_txtMaNV.Text.Trim());
-            if (form.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(form.ResetMaNV))
+            if (form.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(form.RequestedMaNV))
             {
-                _txtMaNV.Text = form.ResetMaNV;
+                _txtMaNV.Text = form.RequestedMaNV;
                 _txtMatKhau.Clear();
-                _txtMatKhau.Focus();
-                _lblConnStatus.ForeColor = UiTheme.EmeraldText;
-                _lblConnStatus.Text = "✓ Đã khôi phục mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.";
+                _lblConnStatus.ForeColor = UiTheme.InfoText;
+                _lblConnStatus.Text = $"✓ Đã gửi yêu cầu khôi phục MK cho '{form.RequestedMaNV}'. Chờ Admin duyệt.";
             }
         }
     }

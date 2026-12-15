@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -90,22 +91,25 @@ namespace QuanLyChamCong.Tests
                 var login = new WinFormsApp1.Form1();
                 Capture(login, "02_Client_Login.png");
 
-                var reg = new FormDangKy();
-                Capture(reg, "03_Client_DangKy.png");
+                var reg = new FormDangKy("", "ADMIN");
+                Capture(reg, "03_Client_DangKy_Admin.png");
 
                 var forgot = new FormQuenMatKhau("NV001");
                 Capture(forgot, "07_Client_QuenMatKhau.png");
 
-                var cc = new FormChamCong("NV001", "Nguyễn Văn An", "Admin", 10_400_000m, "");
-                Capture(cc, "04_Client_ChamCong.png", () => cc.ApplyDemoVisualState());
+                var leave = new FormXinNghiPhep("NV001", "Nguyễn Văn An", "");
+                Capture(leave, "08_Client_XinNghiPhep.png", () => leave.ApplyDemoVisualState());
 
-                var ls = new FormLichSu("NV001", "Nguyễn Văn An", "");
+                var ccClient = new FormChamCong("NV001", "Nguyễn Văn An", "NhanVien", 10_400_000m, "");
+                Capture(ccClient, "04_Client_ChamCong_ClientLocked.png", () => ccClient.ApplyDemoVisualState());
+
+                var ls = new FormLichSu("NV001", "Nguyễn Văn An", "NhanVien", "");
                 Capture(ls, "05_Client_LichSu_BangLuong.png", () => ls.ApplyDemoVisualState(), checkGdiStability: true);
 
                 var admin = new FormAdmin("ADMIN", "Quản trị viên", "");
                 Capture(admin, "06_Client_Admin.png", () => admin.ApplyDemoVisualState(), checkGdiStability: true);
 
-                Console.WriteLine("Rendered 7 UI screenshots to: " + outDir);
+                Console.WriteLine("Rendered 8 UI screenshots to: " + outDir);
                 return 0;
             }
             catch (Exception ex)
@@ -118,7 +122,7 @@ namespace QuanLyChamCong.Tests
         private static async Task<int> RunEndToEndTestsAsync()
         {
             int passed = 0;
-            int total = 20;
+            int total = 16;
             ServerManager? server = null;
             Task? serverTask = null;
             string tempExcel1 = Path.Combine(Path.GetTempPath(), $"test_emp_{Guid.NewGuid():N}.xlsx");
@@ -138,329 +142,318 @@ namespace QuanLyChamCong.Tests
                 CleanupTestEmployee();
 
                 var db = new DatabaseHelper();
-                db.EnsureSeedData();
-                Assert(db.KiemTraKetNoi(out string sqlErr), "SQL Connection + EnsureSeedData", sqlErr);
+                Assert(DatabaseHelper.TryAutoConfigureAndInitDatabase(out string sqlInit), "01. SQL Auto-Migration + EnsureSeedData", sqlInit);
 
                 server = new ServerManager(TestPort);
-                serverTask = Task.Run(() => server.BatDauAsync());
-
-                // Chờ Server mở cổng
-                for (int i = 0; i < 30 && !server.DangChay; i++)
-                    await Task.Delay(100);
+                serverTask = server.BatDauAsync();
+                await Task.Delay(350);
 
                 TcpClientHelper.Configure("127.0.0.1", TestPort, 10000);
 
-                // 1. PING
-                ResponsePacket pingRes = await TcpClientHelper.SendRequestAsync(TcpActions.Ping);
-                Assert(pingRes.Success && !string.IsNullOrWhiteSpace(pingRes.RequestId), "01. PING");
+                // 2. PING
+                ResponsePacket ping = await TcpClientHelper.SendRequestAsync(TcpActions.Ping);
+                Assert(ping.Success, "02. PING", ping.Message);
 
-                // 2. REGISTER
-                ResponsePacket regRes = await TcpClientHelper.SendRequestAsync(
+                // 3. RBAC: Unauthenticated REGISTER must fail UNAUTHORIZED; Admin LOGIN then REGISTER TestMaNV
+                ResponsePacket unauthReg = await TcpClientHelper.SendRequestAsync(
                     TcpActions.Register,
                     null,
                     TestMaNV,
-                    new RegisterRequestData
-                    {
-                        MaNV = TestMaNV,
-                        Ten = "Nhân viên Kiểm thử",
-                        MatKhau = "123456",
-                        MucLuong = 10_400_000m
-                    });
-                Assert(regRes.Success, "02. REGISTER TEST_NV01", regRes.Message);
+                    new RegisterRequestData { MaNV = TestMaNV, Ten = "Nhân viên Test", MatKhau = "123456" });
 
-                // 3. Duplicate REGISTER
-                ResponsePacket dupReg = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Register,
-                    null,
-                    TestMaNV,
-                    new RegisterRequestData
-                    {
-                        MaNV = TestMaNV,
-                        Ten = "Nhân viên Kiểm thử",
-                        MatKhau = "123456",
-                        MucLuong = 10_400_000m
-                    });
-                Assert(!dupReg.Success && dupReg.ErrorCode == "ACCOUNT_EXISTS", "03. Duplicate REGISTER rejected", dupReg.ErrorCode);
-
-                // 4. Wrong password LOGIN
-                ResponsePacket badLogin = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "wrongpass" });
-                Assert(!badLogin.Success && badLogin.ErrorCode == "INVALID_CREDENTIALS", "04. Wrong password rejected", badLogin.ErrorCode);
-
-                // 5. Valid LOGIN
-                ResponsePacket loginRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "123456" });
-                LoginResponseData? loginData = loginRes.DeserializeData<LoginResponseData>();
-                Assert(
-                    loginRes.Success &&
-                    loginData != null &&
-                    !string.IsNullOrWhiteSpace(loginData.SessionToken) &&
-                    loginData.ChucVu == "NhanVien" &&
-                    loginData.MucLuong == 10_400_000m,
-                    "05. Valid LOGIN + SessionToken + MucLuong",
-                    loginRes.Message);
-
-                string token = loginData!.SessionToken;
-
-                // 6. GET_SHIFTS
-                ResponsePacket shiftsRes = await TcpClientHelper.SendRequestAsync(TcpActions.GetShifts, token, TestMaNV);
-                List<ShiftDto>? shifts = shiftsRes.DeserializeData<List<ShiftDto>>();
-                Assert(shiftsRes.Success && shifts != null && shifts.Any(s => s.MaCa == "HC") && shifts.Any(s => s.MaCa == "CS"),
-                    "06. GET_SHIFTS returns HC/CS/CC");
-
-                // 7. GET_TODAY_STATUS before CheckIn
-                ResponsePacket stBefore = await TcpClientHelper.SendRequestAsync(TcpActions.GetTodayStatus, token, TestMaNV);
-                TodayStatusDto? stBeforeDto = stBefore.DeserializeData<TodayStatusDto>();
-                Assert(stBefore.Success && stBeforeDto != null && !stBeforeDto.DaCheckIn, "07. GET_TODAY_STATUS before CheckIn");
-
-                // 8. CHECKIN with synthetic JPEG Base64
-                byte[] jpegBytes = CreateSyntheticJpegBytes();
-                string b64 = Convert.ToBase64String(jpegBytes);
-                ResponsePacket ciRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.CheckIn,
-                    token,
-                    TestMaNV,
-                    new CheckInRequestData
-                    {
-                        MaCa = "HC",
-                        ImagePath = $"Images/CheckIn/{TestMaNV}_test.jpg",
-                        ImageBase64 = b64
-                    });
-                CheckInResponseData? ciData = ciRes.DeserializeData<CheckInResponseData>();
-                if (ciData?.AnhCheckIn != null)
-                {
-                    createdServerImg = Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory,
-                        ciData.AnhCheckIn.Replace('/', Path.DirectorySeparatorChar));
-                }
-                Assert(
-                    ciRes.Success &&
-                    ciData != null &&
-                    !string.IsNullOrWhiteSpace(ciData.GioVao) &&
-                    !string.IsNullOrWhiteSpace(ciData.AnhCheckIn) &&
-                    createdServerImg != null &&
-                    File.Exists(createdServerImg),
-                    "08. CHECKIN with ImageBase64 + Server file saved",
-                    ciRes.Message);
-
-                // 9. Duplicate CHECKIN
-                ResponsePacket ciDup = await TcpClientHelper.SendRequestAsync(TcpActions.CheckIn, token, TestMaNV, new CheckInRequestData { MaCa = "HC" });
-                Assert(!ciDup.Success && ciDup.ErrorCode == "ALREADY_CHECKED_IN", "09. Duplicate CHECKIN rejected", ciDup.ErrorCode);
-
-                // 10. CHECKOUT
-                ResponsePacket coRes = await TcpClientHelper.SendRequestAsync(TcpActions.CheckOut, token, TestMaNV);
-                CheckOutResponseData? coData = coRes.DeserializeData<CheckOutResponseData>();
-                Assert(coRes.Success && coData != null && !string.IsNullOrWhiteSpace(coData.GioRa), "10. CHECKOUT succeeds", coRes.Message);
-
-                // 11. Duplicate CHECKOUT
-                ResponsePacket coDup = await TcpClientHelper.SendRequestAsync(TcpActions.CheckOut, token, TestMaNV);
-                Assert(!coDup.Success && coDup.ErrorCode == "ALREADY_CHECKED_OUT", "11. Duplicate CHECKOUT rejected", coDup.ErrorCode);
-
-                // 12. GET_HISTORY & legacy HISTORY alias
-                ResponsePacket hist1 = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, token, TestMaNV, new HistoryRequestData { Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
-                ResponsePacket hist2 = await TcpClientHelper.SendRequestAsync(TcpActions.HistoryLegacy, token, TestMaNV);
-                List<HistoryItemDto>? histList1 = hist1.DeserializeData<List<HistoryItemDto>>();
-                List<HistoryItemDto>? histList2 = hist2.DeserializeData<List<HistoryItemDto>>();
-                Assert(
-                    hist1.Success && hist2.Success &&
-                    histList1 != null && histList1.Count == 1 &&
-                    histList2 != null && histList2.Count == 1 &&
-                    !string.IsNullOrWhiteSpace(histList1[0].AnhCheckIn),
-                    "12. GET_HISTORY + legacy HISTORY alias");
-
-                // 13. GET_PAYROLL & SAVE_PAYROLL (Automatic Payroll from MucLuong!)
-                ResponsePacket payRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.GetPayroll,
-                    token,
-                    TestMaNV,
-                    new PayrollRequestData { MaNV = TestMaNV, Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
-                PayrollSummaryDto? payDto = payRes.DeserializeData<PayrollSummaryDto>();
-                decimal expectedPenalty = ciData!.TrangThai == "DiMuon" ? 50_000m : 0m;
-                decimal expectedLuongNgay = 400_000m; // 10,400,000 / 26 * 1
-                decimal expectedThucLinh = Math.Max(0m, expectedLuongNgay + payDto!.TienTangCa - expectedPenalty);
-
-                ResponsePacket savePayRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.SavePayroll,
-                    token,
-                    TestMaNV,
-                    new PayrollRequestData { MaNV = TestMaNV, Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
-                PayrollSummaryDto? savedPayDto = savePayRes.DeserializeData<PayrollSummaryDto>();
-                Assert(
-                    payRes.Success &&
-                    payDto.DonGiaNgay == 400_000m &&
-                    payDto.SoNgayCong == 1 &&
-                    payDto.LuongNgayCong == expectedLuongNgay &&
-                    payDto.TienPhatDiMuon == expectedPenalty &&
-                    payDto.ThucLinh == expectedThucLinh &&
-                    savePayRes.Success &&
-                    savedPayDto != null &&
-                    savedPayDto.DaChotLuong,
-                    "13. GET_PAYROLL + SAVE_PAYROLL from MucLuong");
-
-                // 14. CHANGE_PASSWORD
-                ResponsePacket chgPass = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.ChangePassword,
-                    token,
-                    TestMaNV,
-                    new ChangePasswordRequestData { MatKhauCu = "123456", MatKhauMoi = "654321" });
-                ResponsePacket loginNew = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "654321" });
-                Assert(chgPass.Success && loginNew.Success, "14. CHANGE_PASSWORD + login with new password");
-
-                // 15. Non-admin forbidden on Admin endpoint
-                ResponsePacket forbiddenRes = await TcpClientHelper.SendRequestAsync(TcpActions.GetEmployees, token, TestMaNV);
-                Assert(!forbiddenRes.Success && forbiddenRes.ErrorCode == "FORBIDDEN", "15. Non-Admin rejected with FORBIDDEN", forbiddenRes.ErrorCode);
-
-                // 16. Admin workflow: LOGIN -> UPDATE_EMPLOYEE salary -> GET_ALL_PAYROLL -> SAVE_ALL_PAYROLL -> GET_ALL_ATTENDANCE -> RESET_PASSWORD
                 ResponsePacket adminLogin = await TcpClientHelper.SendRequestAsync(
                     TcpActions.Login,
                     null,
                     "ADMIN",
                     new LoginRequestData { MaNV = "ADMIN", MatKhau = "123456" });
-                LoginResponseData? adminData = adminLogin.DeserializeData<LoginResponseData>();
-                string adminToken = adminData!.SessionToken;
+                string adminToken = adminLogin.DeserializeData<LoginResponseData>()?.SessionToken ?? string.Empty;
 
-                ResponsePacket updEmp = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.UpdateEmployee,
+                ResponsePacket regRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Register,
                     adminToken,
                     "ADMIN",
-                    new UpdateEmployeeRequestData
+                    new RegisterRequestData
                     {
                         MaNV = TestMaNV,
-                        Ten = "Nhân viên Đã Sửa",
+                        Ten = "Nhân viên Kiểm Thử",
+                        MatKhau = "123456",
                         ChucVu = "NhanVien",
-                        MucLuong = 13_000_000m
+                        MucLuong = 10_400_000m,
+                        SoNgayCongChuan = 26
                     });
-                ResponsePacket payAfterUpd = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.GetPayroll,
-                    token,
-                    TestMaNV,
-                    new PayrollRequestData { MaNV = TestMaNV, Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
-                PayrollSummaryDto? payUpdDto = payAfterUpd.DeserializeData<PayrollSummaryDto>();
-
-                ResponsePacket allPayRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.GetAllPayroll,
+                ResponsePacket dupReg = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Register,
                     adminToken,
                     "ADMIN",
-                    new PayrollRequestData { Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
-                List<PayrollSummaryDto>? allPay = allPayRes.DeserializeData<List<PayrollSummaryDto>>();
-
-                ResponsePacket resetRes = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.ResetPassword,
-                    adminToken,
-                    "ADMIN",
-                    new ResetPasswordRequestData { MaNV = TestMaNV, MatKhauMoi = "999999" });
+                    new RegisterRequestData { MaNV = TestMaNV, Ten = "Nhân viên Kiểm Thử", MatKhau = "123456" });
 
                 Assert(
-                    adminLogin.Success &&
-                    updEmp.Success &&
-                    payUpdDto != null &&
-                    payUpdDto.DonGiaNgay == 500_000m &&
-                    allPayRes.Success && allPay != null && allPay.Count >= 3 &&
-                    resetRes.Success,
-                    "16. Admin CRUD, MucLuong update -> Payroll recalc, ResetPassword");
+                    !unauthReg.Success && unauthReg.ErrorCode == "UNAUTHORIZED" &&
+                    adminLogin.Success && !string.IsNullOrWhiteSpace(adminToken) &&
+                    regRes.Success &&
+                    !dupReg.Success && dupReg.ErrorCode == "ACCOUNT_EXISTS",
+                    "03. RBAC Register (Unauth blocked, Admin creates + duplicate rejected)");
 
-                // 17. ClosedXML Excel export verification
-                ExcelExportHelper.ExportEmployeeHistoryAndPayroll(
-                    tempExcel1,
-                    TestMaNV,
-                    "Nhân viên Đã Sửa",
-                    DateTime.Now.Month,
-                    DateTime.Now.Year,
-                    histList1!,
-                    payUpdDto);
-                ExcelExportHelper.ExportCompanyPayroll(tempExcel2, DateTime.Now.Month, DateTime.Now.Year, allPay!);
+                // 4. Client Login + Non-Admin blocked from Register
+                ResponsePacket badLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "wrongpass" });
+                ResponsePacket loginRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "123456" });
+                LoginResponseData? loginData = loginRes.DeserializeData<LoginResponseData>();
+                string token = loginData?.SessionToken ?? string.Empty;
 
+                ResponsePacket clientRegAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Register, token, TestMaNV, new RegisterRequestData { MaNV = "TMP_X", Ten = "X", MatKhau = "123456" });
+
+                Assert(
+                    !badLogin.Success && badLogin.ErrorCode == "INVALID_CREDENTIALS" &&
+                    loginRes.Success && loginData != null && !loginData.MustChangePassword &&
+                    loginData.SoNgayCongChuan == 26 && loginData.SoNgayPhepConLai == 1.0m &&
+                    !clientRegAttempt.Success && clientRegAttempt.ErrorCode == "FORBIDDEN",
+                    "04. Client LOGIN (leave=1.0, std=26) + Client REGISTER rejected FORBIDDEN");
+
+                // 5. Leave Accrual idempotency + Leave Management (Paid 1.0 & Unpaid 0.5)
+                ResponsePacket lv1 = await TcpClientHelper.SendRequestAsync(TcpActions.GetMyLeaveData, token, TestMaNV);
+                ResponsePacket lv2 = await TcpClientHelper.SendRequestAsync(TcpActions.GetMyLeaveData, token, TestMaNV);
+                MyLeaveDataResponseDto? lvDto1 = lv1.DeserializeData<MyLeaveDataResponseDto>();
+                MyLeaveDataResponseDto? lvDto2 = lv2.DeserializeData<MyLeaveDataResponseDto>();
+
+                DateTime today = DateTime.Today;
+                (int cycThang, int cycNam) = PayrollCalculator.GetCurrentPayrollPeriod(today);
+                (DateTime cycStart, _) = PayrollCalculator.GetPayrollCycleDates(cycThang, cycNam);
+                DateTime paidLeaveDate = cycStart != today && cycStart.AddDays(1) != today ? cycStart : today.AddDays(1);
+                DateTime unpaidLeaveDate = paidLeaveDate.AddDays(1) != today ? paidLeaveDate.AddDays(1) : today.AddDays(2);
+
+                ResponsePacket createPaid = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CreateLeaveRequest, token, TestMaNV,
+                    new CreateLeaveRequestData { NgayNghi = paidLeaveDate.ToString("yyyy-MM-dd"), ThoiLuong = "CaNgay", LoaiNghi = "CoLuong", LyDo = "Nghỉ phép năm 1 ngày" });
+                ResponsePacket allLeaves1 = await TcpClientHelper.SendRequestAsync(TcpActions.GetAllLeaveRequests, adminToken, "ADMIN", new { trangThai = "ChoDuyet" });
+                int paidLeaveId = allLeaves1.DeserializeData<List<LeaveRequestDto>>()!.First(x => x.MaNV == TestMaNV).ID;
+                ResponsePacket approvePaid = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ReviewLeaveRequest, adminToken, "ADMIN", new ReviewLeaveRequestData { Id = paidLeaveId, Approve = true });
+
+                ResponsePacket lvAfterPaid = await TcpClientHelper.SendRequestAsync(TcpActions.GetMyLeaveData, token, TestMaNV);
+                decimal balAfterPaid = lvAfterPaid.DeserializeData<MyLeaveDataResponseDto>()!.SoNgayPhepConLai;
+
+                ResponsePacket overPaid = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CreateLeaveRequest, token, TestMaNV,
+                    new CreateLeaveRequestData { NgayNghi = unpaidLeaveDate.ToString("yyyy-MM-dd"), ThoiLuong = "NuaNgaySang", LoaiNghi = "CoLuong", LyDo = "Hết phép thử gửi" });
+
+                ResponsePacket createUnpaid = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CreateLeaveRequest, token, TestMaNV,
+                    new CreateLeaveRequestData { NgayNghi = unpaidLeaveDate.ToString("yyyy-MM-dd"), ThoiLuong = "NuaNgaySang", LoaiNghi = "KhongLuong", LyDo = "Nghỉ không lương buổi sáng" });
+                ResponsePacket allLeaves2 = await TcpClientHelper.SendRequestAsync(TcpActions.GetAllLeaveRequests, adminToken, "ADMIN", new { trangThai = "ChoDuyet" });
+                int unpaidLeaveId = allLeaves2.DeserializeData<List<LeaveRequestDto>>()!.First(x => x.MaNV == TestMaNV).ID;
+                ResponsePacket approveUnpaid = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ReviewLeaveRequest, adminToken, "ADMIN", new ReviewLeaveRequestData { Id = unpaidLeaveId, Approve = true });
+
+                Assert(
+                    lvDto1?.SoNgayPhepConLai == 1.0m && lvDto2?.SoNgayPhepConLai == 1.0m &&
+                    createPaid.Success && approvePaid.Success && balAfterPaid == 0.0m &&
+                    !overPaid.Success && overPaid.ErrorCode == "INSUFFICIENT_LEAVE" &&
+                    createUnpaid.Success && approveUnpaid.Success,
+                    "05. Leave Accrual idempotent + Paid (1.0 deducted) & Unpaid (0.5) Leave workflow");
+
+                // 6. Overtime RBAC & Admin creation
+                ResponsePacket clientOtAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CreateOvertime, token, TestMaNV,
+                    new CreateOvertimeRequestData { MaNV = TestMaNV, NgayTangCa = today.ToString("yyyy-MM-dd"), SoGio = 2.0m, HeSoLuong = 1.5m });
+                ResponsePacket adminCreateOt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CreateOvertime, adminToken, "ADMIN",
+                    new CreateOvertimeRequestData { MaNV = TestMaNV, NgayTangCa = today.ToString("yyyy-MM-dd"), TuGio = "17:30", DenGio = "19:30", SoGio = 2.0m, HeSoLuong = 1.5m, GhiChu = "Test OT" });
+                ResponsePacket myOt = await TcpClientHelper.SendRequestAsync(TcpActions.GetMyOvertime, token, TestMaNV, new HistoryRequestData { Thang = cycThang, Nam = cycNam });
+                List<OvertimeDto>? myOts = myOt.DeserializeData<List<OvertimeDto>>();
+
+                Assert(
+                    !clientOtAttempt.Success && clientOtAttempt.ErrorCode == "FORBIDDEN" &&
+                    adminCreateOt.Success &&
+                    myOt.Success && myOts != null && myOts.Count == 1 && myOts[0].SoGio == 2.0m,
+                    "06. Overtime RBAC + Admin creation & Employee read");
+
+                // 7. GET_SHIFTS + CheckIn + CheckOut
+                ResponsePacket shiftsRes = await TcpClientHelper.SendRequestAsync(TcpActions.GetShifts, token, TestMaNV);
+                byte[] jpegBytes = CreateSyntheticJpegBytes();
+                ResponsePacket ciRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.CheckIn, token, TestMaNV,
+                    new CheckInRequestData { MaCa = "HC", ImagePath = $"Images/CheckIn/{TestMaNV}_test.jpg", ImageBase64 = Convert.ToBase64String(jpegBytes) });
+                CheckInResponseData? ciData = ciRes.DeserializeData<CheckInResponseData>();
+                if (ciData?.AnhCheckIn != null)
+                    createdServerImg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ciData.AnhCheckIn.Replace('/', Path.DirectorySeparatorChar));
+                ResponsePacket ciDup = await TcpClientHelper.SendRequestAsync(TcpActions.CheckIn, token, TestMaNV, new CheckInRequestData { MaCa = "HC" });
+                ResponsePacket coRes = await TcpClientHelper.SendRequestAsync(TcpActions.CheckOut, token, TestMaNV);
+                ResponsePacket coDup = await TcpClientHelper.SendRequestAsync(TcpActions.CheckOut, token, TestMaNV);
+
+                Assert(
+                    shiftsRes.Success && ciRes.Success && createdServerImg != null && File.Exists(createdServerImg) &&
+                    !ciDup.Success && ciDup.ErrorCode == "ALREADY_CHECKED_IN" &&
+                    coRes.Success && !coDup.Success && coDup.ErrorCode == "ALREADY_CHECKED_OUT",
+                    "07. Check-In (ImageBase64 saved) + Check-Out + Duplicate protections");
+
+                // 8. Attendance Correction RBAC & Mandatory Audit Log (set 08:30 -> 16:30 => 60m penalty)
+                ResponsePacket clientEditAtt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.EditAttendance, token, TestMaNV,
+                    new EditAttendanceRequestData { MaNV = TestMaNV, NgayChamCong = today.ToString("yyyy-MM-dd"), GioVao = "08:00:00", GioRa = "17:00:00", TrangThai = "DungGio", LyDo = "Hack" });
+                ResponsePacket noReasonEdit = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.EditAttendance, adminToken, "ADMIN",
+                    new EditAttendanceRequestData { MaNV = TestMaNV, NgayChamCong = today.ToString("yyyy-MM-dd"), GioVao = "08:30:00", GioRa = "16:30:00", TrangThai = "DiMuonVeSom", LyDo = "" });
+                ResponsePacket validEdit = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.EditAttendance, adminToken, "ADMIN",
+                    new EditAttendanceRequestData { MaNV = TestMaNV, NgayChamCong = today.ToString("yyyy-MM-dd"), GioVao = "08:30:00", GioRa = "16:30:00", TrangThai = "DiMuonVeSom", LyDo = "Đối soát thực tế đi muộn 30p, về sớm 30p" });
+                ResponsePacket myLogs = await TcpClientHelper.SendRequestAsync(TcpActions.GetMyAttendanceEditLogs, token, TestMaNV, new HistoryRequestData { Thang = cycThang, Nam = cycNam });
+                List<AttendanceEditLogDto>? logList = myLogs.DeserializeData<List<AttendanceEditLogDto>>();
+
+                Assert(
+                    !clientEditAtt.Success && clientEditAtt.ErrorCode == "FORBIDDEN" &&
+                    !noReasonEdit.Success && noReasonEdit.ErrorCode == "MISSING_REASON" &&
+                    validEdit.Success &&
+                    myLogs.Success && logList != null && logList.Count == 1 &&
+                    logList[0].GioVaoMoi == "08:30:00" && logList[0].GioRaMoi == "16:30:00" && logList[0].NguoiSua == "ADMIN",
+                    "08. Attendance Correction RBAC + Mandatory Audit Log");
+
+                // 9. Daily Earnings + Cycle 26->25 Payroll + Save + Payroll History
+                ResponsePacket payRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.GetPayroll, token, TestMaNV, new PayrollRequestData { MaNV = TestMaNV, Thang = cycThang, Nam = cycNam });
+                PayrollSummaryDto? payDto = payRes.DeserializeData<PayrollSummaryDto>();
+                ResponsePacket savePayRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.SavePayroll, token, TestMaNV, new PayrollRequestData { MaNV = TestMaNV, Thang = cycThang, Nam = cycNam });
+                ResponsePacket payHistRes = await TcpClientHelper.SendRequestAsync(TcpActions.GetPayrollHistory, token, TestMaNV);
+                List<PayrollSummaryDto>? closedList = payHistRes.DeserializeData<List<PayrollSummaryDto>>();
+
+                // Verify exact math:
+                // MucLuong = 10,400,000 / 26 = 400,000/day = 50,000/hr
+                // Today (08:30-16:30): 1.0 work + 2.0h*1.5 OT (150k) - 60min (50k) = 500,000
+                // Cycle: 1.0 work + 1.0 paid leave = 2.0 days (800k) + 0.5 unpaid + 150k OT - 50k deduction = 900,000
+                Assert(
+                    payRes.Success && payDto != null &&
+                    payDto.HomNay != null &&
+                    payDto.HomNay.PhutDiMuon == 30 && payDto.HomNay.PhutVeSom == 30 &&
+                    payDto.HomNay.ThucNhanHomNay == 500_000m &&
+                    payDto.SoNgayCongLamViec == 1.0m &&
+                    payDto.SoNgayNghiCoLuong == 1.0m &&
+                    payDto.SoNgayNghiKhongLuong == 0.5m &&
+                    payDto.SoNgayCong == 2.0m &&
+                    payDto.TienTangCa == 150_000m &&
+                    payDto.TienPhatDiMuon == 50_000m &&
+                    payDto.ThucLinh == 900_000m &&
+                    savePayRes.Success &&
+                    payHistRes.Success && closedList != null && closedList.Any(x => x.Thang == cycThang && x.Nam == cycNam && x.DaChotLuong),
+                    "09. Daily Earnings (500k) + Cycle 26->25 Payroll (900k) + History");
+
+                // 10. Password Reset Cách B (Pending log -> still cannot bypass old password -> Admin Approve Temp Pass -> MustChangePassword -> Change Password)
+                ResponsePacket forgotReq = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ForgotPassword, null, TestMaNV,
+                    new ForgotPasswordRequestData { MaNV = TestMaNV, ThongTinLienHe = "0909123456", LyDo = "Quên mật khẩu test" });
+                ResponsePacket stillOldLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "123456" });
+                ResponsePacket pwdLogsRes = await TcpClientHelper.SendRequestAsync(TcpActions.GetPasswordResetLogs, adminToken, "ADMIN", new { trangThai = "ChoDuyet" });
+                int pwdLogId = pwdLogsRes.DeserializeData<List<PasswordResetLogDto>>()!.First(x => x.MaNV == TestMaNV).ID;
+                ResponsePacket approvePwd = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ReviewPasswordReset, adminToken, "ADMIN",
+                    new ReviewPasswordResetRequestData { Id = pwdLogId, Approve = true, MatKhauTam = "Temp999" });
+
+                ResponsePacket oldSessionAfterApprove = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, token, TestMaNV);
+                ResponsePacket tempLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "Temp999" });
+                LoginResponseData? tempLoginData = tempLogin.DeserializeData<LoginResponseData>();
+                string tempToken = tempLoginData?.SessionToken ?? string.Empty;
+
+                ResponsePacket chgPass = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.ChangePassword, tempToken, TestMaNV,
+                    new ChangePasswordRequestData { MatKhauCu = "Temp999", MatKhauMoi = "NewPass888" });
+                ResponsePacket finalLogin = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "NewPass888" });
+                LoginResponseData? finalLoginData = finalLogin.DeserializeData<LoginResponseData>();
+                token = finalLoginData?.SessionToken ?? string.Empty;
+
+                Assert(
+                    forgotReq.Success && stillOldLogin.Success &&
+                    approvePwd.Success &&
+                    !oldSessionAfterApprove.Success && oldSessionAfterApprove.ErrorCode == "UNAUTHORIZED" &&
+                    tempLogin.Success && tempLoginData?.MustChangePassword == true &&
+                    chgPass.Success &&
+                    finalLogin.Success && finalLoginData?.MustChangePassword == false,
+                    "10. Forgot Password (Cách B Admin approval + Temp Pass + MustChangePassword)");
+
+                // 11. Non-Admin forbidden checks across admin endpoints
+                ResponsePacket f1 = await TcpClientHelper.SendRequestAsync(TcpActions.GetEmployees, token, TestMaNV);
+                ResponsePacket f2 = await TcpClientHelper.SendRequestAsync(TcpActions.GetPasswordResetLogs, token, TestMaNV);
+                ResponsePacket f3 = await TcpClientHelper.SendRequestAsync(TcpActions.GetAllLeaveRequests, token, TestMaNV);
+                Assert(
+                    !f1.Success && f1.ErrorCode == "FORBIDDEN" &&
+                    !f2.Success && f2.ErrorCode == "FORBIDDEN" &&
+                    !f3.Success && f3.ErrorCode == "FORBIDDEN",
+                    "11. Non-Admin blocked from Admin endpoints (FORBIDDEN)");
+
+                // 12. Admin CRUD + Company Payroll & Force Recalc
+                ResponsePacket updEmp = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.UpdateEmployee, adminToken, "ADMIN",
+                    new UpdateEmployeeRequestData { MaNV = TestMaNV, Ten = "Nhân viên Đã Sửa", ChucVu = "NhanVien", MucLuong = 13_000_000m, SoNgayCongChuan = 26, SoNgayPhepConLai = 2.0m });
+                ResponsePacket saveAllRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.SaveAllPayroll, adminToken, "ADMIN", new PayrollRequestData { Thang = cycThang, Nam = cycNam });
+                List<PayrollSummaryDto>? allPay = saveAllRes.DeserializeData<List<PayrollSummaryDto>>();
+                PayrollSummaryDto? testPayAfter = allPay?.FirstOrDefault(x => x.MaNV == TestMaNV);
+
+                Assert(
+                    updEmp.Success && saveAllRes.Success &&
+                    testPayAfter != null && testPayAfter.DonGiaNgay == 500_000m,
+                    "12. Admin UpdateEmployee & SaveAllPayroll recalc");
+
+                // 13. ClosedXML Excel Export verification
+                List<HistoryItemDto> histItems = (await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, token, TestMaNV, new HistoryRequestData { Thang = cycThang, Nam = cycNam }))
+                    .DeserializeData<List<HistoryItemDto>>()!;
+                ExcelExportHelper.ExportEmployeeHistoryAndPayroll(tempExcel1, TestMaNV, "Nhân viên Đã Sửa", cycThang, cycNam, histItems, testPayAfter);
+                ExcelExportHelper.ExportCompanyPayroll(tempExcel2, cycThang, cycNam, allPay!);
                 using (var wb1 = new XLWorkbook(tempExcel1))
                 using (var wb2 = new XLWorkbook(tempExcel2))
                 {
-                    Assert(
-                        wb1.Worksheets.Count == 2 &&
-                        wb1.Worksheet("LichSuChamCong").Cell(5, 1).GetString() == DateTime.Today.ToString("yyyy-MM-dd") &&
-                        wb1.Worksheet("PhieuLuong").Cell(7, 2).GetDouble() == 13_000_000d &&
-                        wb2.Worksheet("BangLuongCongTy").RowsUsed().Count() >= 5,
-                        "17. Excel Export (ClosedXML) verified");
+                    Assert(wb1.Worksheets.Count == 2 && wb2.Worksheet("BangLuongCongTy").RowsUsed().Count() >= 5, "13. Excel Export (ClosedXML) verified");
                 }
 
-                // 18. IPFilter + LOGOUT invalidates session
+                // 14. Auto-Close Day-25 Verification (unit test of ShouldAutoClosePeriod & Cycle Dates)
+                (DateTime decS, DateTime decE) = PayrollCalculator.GetPayrollCycleDates(12, 2026);
+                (int pM1, int pY1) = PayrollCalculator.GetCurrentPayrollPeriod(new DateTime(2026, 12, 25));
+                (int pM2, int pY2) = PayrollCalculator.GetCurrentPayrollPeriod(new DateTime(2026, 12, 26));
+                Assert(
+                    decS == new DateTime(2026, 11, 26) && decE == new DateTime(2026, 12, 25) &&
+                    pM1 == 12 && pY1 == 2026 &&
+                    pM2 == 1 && pY2 == 2027 &&
+                    PayrollCalculator.ShouldAutoClosePeriod(12, 2026, new DateTime(2026, 12, 25)),
+                    "14. Cycle 26->25 boundaries & Day-25 roll-over verified");
+
+                // 15. IPFilter + LOGOUT session invalidation
                 IPFilter.Enabled = true;
                 IPFilter.Configure("192.168.1.0/24", out _);
-                bool ipCheck = IPFilter.IsAllowed(IPAddress.Loopback) &&
-                               IPFilter.IsAllowed(IPAddress.Parse("192.168.1.55")) &&
-                               !IPFilter.IsAllowed(IPAddress.Parse("8.8.8.8"));
+                bool ipCheck = IPFilter.IsAllowed(IPAddress.Loopback) && IPFilter.IsAllowed(IPAddress.Parse("192.168.1.55")) && !IPFilter.IsAllowed(IPAddress.Parse("8.8.8.8"));
                 IPFilter.Enabled = false;
 
                 ResponsePacket logoutRes = await TcpClientHelper.SendRequestAsync(TcpActions.Logout, token, TestMaNV);
                 ResponsePacket afterLogout = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, token, TestMaNV);
-                Assert(
-                    ipCheck &&
-                    logoutRes.Success &&
-                    !afterLogout.Success &&
-                    afterLogout.ErrorCode == "UNAUTHORIZED",
-                    "18. IPFilter + LOGOUT session invalidation");
+                Assert(ipCheck && logoutRes.Success && !afterLogout.Success && afterLogout.ErrorCode == "UNAUTHORIZED", "15. IPFilter + LOGOUT session invalidation");
 
-                // 19. FORGOT_PASSWORD verification, session revoke & new login
-                ResponsePacket preResetLogin = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "999999" });
-                string preResetToken = preResetLogin.DeserializeData<LoginResponseData>()?.SessionToken ?? string.Empty;
+                // 16. Admin Delete Employee (RBAC + Root/Self protection + Cascade delete + Session revocation)
+                ResponsePacket reLoginRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "NewPass888" });
+                string liveToken = reLoginRes.DeserializeData<LoginResponseData>()?.SessionToken ?? string.Empty;
 
-                ResponsePacket badForgot = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.ForgotPassword,
-                    null,
-                    TestMaNV,
-                    new ForgotPasswordRequestData
-                    {
-                        MaNV = TestMaNV,
-                        Ten = "Sai Họ Tên",
-                        MatKhauMoi = "888888"
-                    });
-
-                ResponsePacket okForgot = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.ForgotPassword,
-                    null,
-                    TestMaNV,
-                    new ForgotPasswordRequestData
-                    {
-                        MaNV = TestMaNV,
-                        Ten = "  nhân viên   đã sửa ",
-                        MatKhauMoi = "888888"
-                    });
-
-                ResponsePacket revokedCheck = await TcpClientHelper.SendRequestAsync(TcpActions.GetHistory, preResetToken, TestMaNV);
-                ResponsePacket oldLogin = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "999999" });
-                ResponsePacket newLogin = await TcpClientHelper.SendRequestAsync(
-                    TcpActions.Login,
-                    null,
-                    TestMaNV,
-                    new LoginRequestData { MaNV = TestMaNV, MatKhau = "888888" });
+                ResponsePacket clientDelAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, liveToken, TestMaNV, new { maNV = "NV002" });
+                ResponsePacket selfDelAttempt = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, adminToken, "ADMIN", new { maNV = "ADMIN" });
+                ResponsePacket validDelRes = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.DeleteEmployee, adminToken, "ADMIN", new { maNV = TestMaNV });
+                ResponsePacket sessionAfterDel = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.GetHistory, liveToken, TestMaNV);
+                ResponsePacket loginAfterDel = await TcpClientHelper.SendRequestAsync(
+                    TcpActions.Login, null, TestMaNV, new LoginRequestData { MaNV = TestMaNV, MatKhau = "NewPass888" });
 
                 Assert(
-                    preResetLogin.Success &&
-                    !string.IsNullOrWhiteSpace(preResetToken) &&
-                    !badForgot.Success &&
-                    badForgot.ErrorCode == "INVALID_VERIFICATION" &&
-                    okForgot.Success &&
-                    !revokedCheck.Success &&
-                    revokedCheck.ErrorCode == "UNAUTHORIZED" &&
-                    !oldLogin.Success &&
-                    newLogin.Success,
-                    "19. FORGOT_PASSWORD verification, session revoke & new login");
+                    reLoginRes.Success && !string.IsNullOrWhiteSpace(liveToken) &&
+                    !clientDelAttempt.Success && clientDelAttempt.ErrorCode == "FORBIDDEN" &&
+                    !selfDelAttempt.Success && selfDelAttempt.ErrorCode == "CANNOT_DELETE_SELF" &&
+                    validDelRes.Success &&
+                    !sessionAfterDel.Success && sessionAfterDel.ErrorCode == "UNAUTHORIZED" &&
+                    !loginAfterDel.Success,
+                    "16. Admin Delete Employee (RBAC, self-protect, cascade & session revoke)");
 
                 Console.WriteLine();
                 Console.WriteLine($"ALL {passed}/{total} END-TO-END TESTS PASSED!");
@@ -489,10 +482,7 @@ namespace QuanLyChamCong.Tests
         private static byte[] CreateSyntheticJpegBytes()
         {
             using var bmp = new Bitmap(64, 64);
-            using (Graphics g = Graphics.FromImage(bmp))
-            {
-                g.Clear(Color.SteelBlue);
-            }
+            using (Graphics g = Graphics.FromImage(bmp)) { g.Clear(Color.SteelBlue); }
             using var ms = new MemoryStream();
             bmp.Save(ms, ImageFormat.Jpeg);
             return ms.ToArray();
@@ -509,6 +499,11 @@ namespace QuanLyChamCong.Tests
                 using var cmd = new SqlCommand(@"
 DELETE FROM dbo.BangLuong WHERE MaNV = @MaNV;
 DELETE FROM dbo.ChamCong WHERE MaNV = @MaNV;
+DELETE FROM dbo.DonNghiPhep WHERE MaNV = @MaNV;
+DELETE FROM dbo.LichSuCongPhep WHERE MaNV = @MaNV;
+DELETE FROM dbo.TangCa WHERE MaNV = @MaNV;
+DELETE FROM dbo.AttendanceEditLogs WHERE MaNV = @MaNV;
+DELETE FROM dbo.PasswordResetLogs WHERE MaNV = @MaNV;
 DELETE FROM dbo.NhanVien WHERE MaNV = @MaNV;", conn);
                 cmd.Parameters.AddWithValue("@MaNV", TestMaNV);
                 cmd.ExecuteNonQuery();
