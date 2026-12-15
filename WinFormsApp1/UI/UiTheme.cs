@@ -52,7 +52,17 @@ namespace QuanLyChamCong.UI
             {
                 "DungGio" => "Đúng giờ",
                 "DiMuon" => "Đi muộn",
+                "VeSom" => "Về sớm",
+                "DiMuonVeSom" => "Đi muộn & Về sớm",
                 "ChuaCheckOut" => "Chưa Check-Out",
+                "ChoDuyet" => "Chờ duyệt",
+                "DaDuyet" => "Đã duyệt",
+                "TuChoi" => "Từ chối",
+                "CoLuong" => "Nghỉ có lương",
+                "KhongLuong" => "Nghỉ không lương",
+                "CaNgay" => "Cả ngày (1.0)",
+                "NuaNgaySang" => "Nửa ngày — Sáng (0.5)",
+                "NuaNgayChieu" => "Nửa ngày — Chiều (0.5)",
                 _ => string.IsNullOrWhiteSpace(status) ? "Chưa chấm công" : status
             };
         }
@@ -115,6 +125,10 @@ namespace QuanLyChamCong.UI
             {
                 case "DungGio":
                 case "Đúng giờ":
+                case "DaDuyet":
+                case "Đã duyệt":
+                case "CoLuong":
+                case "Nghỉ có lương":
                     style.BackColor = EmeraldSoft;
                     style.ForeColor = EmeraldText;
                     style.SelectionBackColor = EmeraldSoft;
@@ -123,14 +137,30 @@ namespace QuanLyChamCong.UI
                     break;
                 case "DiMuon":
                 case "Đi muộn":
+                case "VeSom":
+                case "Về sớm":
+                case "KhongLuong":
+                case "Nghỉ không lương":
                     style.BackColor = AmberSoft;
                     style.ForeColor = AmberText;
                     style.SelectionBackColor = AmberSoft;
                     style.SelectionForeColor = AmberText;
                     style.Font = FontSmallBold;
                     break;
+                case "ChoDuyet":
+                case "Chờ duyệt":
+                    style.BackColor = InfoSoft;
+                    style.ForeColor = InfoText;
+                    style.SelectionBackColor = InfoSoft;
+                    style.SelectionForeColor = InfoText;
+                    style.Font = FontSmallBold;
+                    break;
                 case "ChuaCheckOut":
                 case "Chưa Check-Out":
+                case "DiMuonVeSom":
+                case "Đi muộn & Về sớm":
+                case "TuChoi":
+                case "Từ chối":
                     style.BackColor = RoseSoft;
                     style.ForeColor = RoseText;
                     style.SelectionBackColor = RoseSoft;

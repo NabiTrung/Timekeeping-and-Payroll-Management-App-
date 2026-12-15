@@ -170,19 +170,46 @@ namespace QuanLyChamCong
             profileCard.Controls.Add(lblMa);
             profileCard.Controls.Add(lblTen);
 
-            int navY = 240;
-            var btnNavToday = CreateNavButton("⏱   Chấm công hôm nay", navY, active: true);
-            navY += 48;
+            bool isAdmin = string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase);
 
-            var btnNavHistory = CreateNavButton("📊   Lịch sử & Bảng lương", navY, active: false);
+            int navY = 236;
+            var btnNavToday = CreateNavButton("⏱   Chấm công hôm nay", navY, active: true);
+            navY += 46;
+
+            var btnNavHistory = CreateNavButton("💰   Phiếu lương & Lịch sử", navY, active: false);
             btnNavHistory.Click += btnLichSu_Click;
-            navY += 48;
+            navY += 46;
+
+            var btnNavLeave = CreateNavButton("📝   Xin nghỉ phép", navY, active: false);
+            btnNavLeave.Click += BtnNavLeave_Click;
+            navY += 46;
+
+            ModernButton btnNavCreateAcc;
+            if (isAdmin)
+            {
+                btnNavCreateAcc = CreateNavButton("➕   Tạo tài khoản NV", navY, active: false);
+                btnNavCreateAcc.Click += BtnNavCreateAcc_Click;
+            }
+            else
+            {
+                btnNavCreateAcc = CreateNavButton("🔒   Tạo tài khoản NV", navY, active: false);
+                btnNavCreateAcc.BaseColor = Color.FromArgb(24, 34, 52);
+                btnNavCreateAcc.HoverColor = Color.FromArgb(40, 52, 74);
+                btnNavCreateAcc.ForeColor = Color.FromArgb(148, 163, 184);
+                btnNavCreateAcc.Click += (_, _) =>
+                    MessageBox.Show(
+                        "Chỉ Admin mới có quyền tạo tài khoản nhân viên.",
+                        "Không có quyền truy cập",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+            }
+            navY += 46;
 
             var btnNavPass = CreateNavButton("🔐   Đổi mật khẩu", navY, active: false);
             btnNavPass.Click += BtnNavPass_Click;
-            navY += 48;
+            navY += 46;
 
-            if (string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase))
+            if (isAdmin)
             {
                 var btnNavAdmin = CreateNavButton("⚙   Quản trị (Admin)", navY, active: false);
                 btnNavAdmin.BaseColor = Color.FromArgb(49, 46, 129);
@@ -212,6 +239,8 @@ namespace QuanLyChamCong
 
             sidebar.Controls.Add(logoutWrap);
             sidebar.Controls.Add(btnNavPass);
+            sidebar.Controls.Add(btnNavCreateAcc);
+            sidebar.Controls.Add(btnNavLeave);
             sidebar.Controls.Add(btnNavHistory);
             sidebar.Controls.Add(btnNavToday);
             sidebar.Controls.Add(profileCard);
@@ -384,10 +413,11 @@ namespace QuanLyChamCong
             kpi2x2.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             kpi2x2.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
+            (int cycThang, int cycNam) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
             _lblKpiIn = AddMiniTile(kpi2x2, 0, 0, "Giờ vào hôm nay", "--:--:--", UiTheme.Emerald);
             _lblKpiOut = AddMiniTile(kpi2x2, 1, 0, "Giờ ra hôm nay", "--:--:--", UiTheme.Rose);
             _lblKpiStatus = AddMiniTile(kpi2x2, 0, 1, "Trạng thái hôm nay", "Chưa Check-In", UiTheme.Primary);
-            _lblKpiSalary = AddMiniTile(kpi2x2, 1, 1, $"Tạm tính tháng {DateTime.Now:MM/yyyy}", "Đang tính...", UiTheme.Violet);
+            _lblKpiSalary = AddMiniTile(kpi2x2, 1, 1, $"Thu nhập kỳ {cycThang:00}/{cycNam} (26→25)", "Đang tính...", UiTheme.Violet);
 
             actionGrid.Controls.Add(lblCa, 0, 0);
             actionGrid.Controls.Add(_cboCaLam, 0, 1);
@@ -646,11 +676,12 @@ namespace QuanLyChamCong
                 ApplyTodayStatusToUi(status);
             }
 
+            (int cycThang, int cycNam) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
             ResponsePacket payrollRes = await TcpClientHelper.SendRequestAsync(
                 TcpActions.GetPayroll,
                 SessionToken,
                 MaNV,
-                new PayrollRequestData { MaNV = MaNV, Thang = DateTime.Now.Month, Nam = DateTime.Now.Year });
+                new PayrollRequestData { MaNV = MaNV, Thang = cycThang, Nam = cycNam });
 
             if (!IsDisposed && payrollRes.Success)
             {
@@ -966,10 +997,24 @@ namespace QuanLyChamCong
 
         private async void btnLichSu_Click(object? sender, EventArgs e)
         {
-            using var form = new FormLichSu(MaNV, TenNV, SessionToken);
+            using var form = new FormLichSu(MaNV, TenNV, ChucVu, SessionToken);
             form.ShowDialog(this);
             if (!IsDisposed && !string.IsNullOrWhiteSpace(SessionToken))
                 await CapNhatTrangThaiVaLuongAsync();
+        }
+
+        private async void BtnNavLeave_Click(object? sender, EventArgs e)
+        {
+            using var form = new FormXinNghiPhep(MaNV, TenNV, SessionToken);
+            form.ShowDialog(this);
+            if (!IsDisposed && !string.IsNullOrWhiteSpace(SessionToken))
+                await CapNhatTrangThaiVaLuongAsync();
+        }
+
+        private void BtnNavCreateAcc_Click(object? sender, EventArgs e)
+        {
+            using var form = new FormDangKy(SessionToken, MaNV);
+            form.ShowDialog(this);
         }
 
         private void BtnNavPass_Click(object? sender, EventArgs e)

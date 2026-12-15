@@ -12,13 +12,11 @@ namespace QuanLyChamCong
         private readonly string? _initialMaNV;
 
         private TextBox _txtMaNV = null!;
-        private TextBox _txtTen = null!;
-        private TextBox _txtMatKhauMoi = null!;
-        private TextBox _txtXacNhan = null!;
-        private CheckBox _chkShowPass = null!;
-        private ModernButton _btnXacNhan = null!;
+        private TextBox _txtLienHe = null!;
+        private TextBox _txtLyDo = null!;
+        private ModernButton _btnGuiYeuCau = null!;
 
-        public string? ResetMaNV { get; private set; }
+        public string? RequestedMaNV { get; private set; }
 
         public FormQuenMatKhau(string? initialMaNV = null)
         {
@@ -30,19 +28,19 @@ namespace QuanLyChamCong
         private void InitializeLayout()
         {
             SuspendLayout();
-            Text = "Quên mật khẩu — Khôi phục tài khoản";
+            Text = "Quên mật khẩu — Gửi yêu cầu Admin duyệt";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(470, 520);
+            ClientSize = new Size(490, 490);
             BackColor = UiTheme.Canvas;
             Font = UiTheme.FontBody;
 
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 76,
+                Height = 78,
                 BackColor = UiTheme.Navy,
                 Padding = new Padding(20, 10, 20, 10)
             };
@@ -60,7 +58,7 @@ namespace QuanLyChamCong
 
             titleStack.Controls.Add(new Label
             {
-                Text = "KHÔI PHỤC MẬT KHẨU",
+                Text = "YÊU CẦU KHÔI PHỤC MẬT KHẨU",
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13F, FontStyle.Bold),
                 Dock = DockStyle.Fill,
@@ -71,7 +69,7 @@ namespace QuanLyChamCong
 
             titleStack.Controls.Add(new Label
             {
-                Text = "Xác thực bằng Mã nhân viên & Họ tên đã đăng ký qua Server",
+                Text = "Gửi yêu cầu về Admin phê duyệt & cấp mật khẩu tạm an toàn",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Font = UiTheme.FontSmall,
                 Dock = DockStyle.Fill,
@@ -95,36 +93,52 @@ namespace QuanLyChamCong
                 Padding = new Padding(22)
             };
 
-            int y = 18;
-            _txtMaNV = AddField(card, "Mã nhân viên", "Ví dụ: NV001", false, ref y);
+            var infoBanner = new Label
+            {
+                Text = "Lưu ý: Mật khẩu không đổi ngay. Sau khi Admin duyệt trên hệ thống, bạn sẽ nhận mật khẩu tạm và phải đổi mật khẩu mới khi đăng nhập.",
+                Font = UiTheme.FontSmall,
+                ForeColor = UiTheme.InfoText,
+                BackColor = UiTheme.InfoSoft,
+                Location = new Point(22, 16),
+                Size = new Size(406, 48),
+                Padding = new Padding(10, 6, 10, 6),
+                UseMnemonic = false
+            };
+            card.Controls.Add(infoBanner);
+
+            int y = 78;
+            _txtMaNV = AddField(card, "Mã nhân viên (Username) *", "Ví dụ: NV001", ref y);
             if (!string.IsNullOrWhiteSpace(_initialMaNV))
                 _txtMaNV.Text = _initialMaNV.Trim();
 
-            _txtTen = AddField(card, "Họ và tên đã đăng ký", "Nhập đúng họ tên đã đăng ký...", false, ref y);
-            _txtMatKhauMoi = AddField(card, "Mật khẩu mới (tối thiểu 6 ký tự)", "Nhập mật khẩu mới...", true, ref y);
-            _txtXacNhan = AddField(card, "Xác nhận mật khẩu mới", "Nhập lại mật khẩu mới...", true, ref y);
+            _txtLienHe = AddField(card, "Thông tin liên hệ (Email / SĐT / Họ tên)", "Ví dụ: 0909123456 hoặc Nguyễn Văn An", ref y);
 
-            _chkShowPass = new CheckBox
+            card.Controls.Add(new Label
             {
-                Text = "Hiện mật khẩu",
+                Text = "Lý do yêu cầu (tùy chọn)",
+                Font = UiTheme.FontSmallBold,
+                ForeColor = UiTheme.TextPrimary,
                 AutoSize = true,
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                Location = new Point(22, y + 2)
-            };
-            _chkShowPass.CheckedChanged += (_, _) =>
-            {
-                bool hide = !_chkShowPass.Checked;
-                _txtMatKhauMoi.UseSystemPasswordChar = hide;
-                _txtXacNhan.UseSystemPasswordChar = hide;
-            };
+                Location = new Point(22, y),
+                UseMnemonic = false
+            });
 
-            int btnY = y + 40;
+            _txtLyDo = new TextBox
+            {
+                Location = new Point(22, y + 23),
+                Size = new Size(406, 62),
+                Font = UiTheme.FontBody,
+                Multiline = true,
+                PlaceholderText = "Ví dụ: Quên mật khẩu sau khi đổi máy..."
+            };
+            card.Controls.Add(_txtLyDo);
+
+            int btnY = y + 98;
             var btnHuy = new ModernButton
             {
                 Text = "Hủy",
                 Location = new Point(22, btnY),
-                Size = new Size(125, 40),
+                Size = new Size(130, 42),
                 BaseColor = UiTheme.SurfaceAlt,
                 HoverColor = UiTheme.Border,
                 ForeColor = UiTheme.TextPrimary,
@@ -132,37 +146,31 @@ namespace QuanLyChamCong
             };
             btnHuy.Click += (_, _) => Close();
 
-            _btnXacNhan = new ModernButton
+            _btnGuiYeuCau = new ModernButton
             {
-                Text = "Đặt lại mật khẩu",
-                Location = new Point(159, btnY),
-                Size = new Size(249, 40),
+                Text = "Gửi yêu cầu tới Admin",
+                Location = new Point(164, btnY),
+                Size = new Size(264, 42),
                 BaseColor = UiTheme.Primary,
                 HoverColor = UiTheme.PrimaryDark
             };
-            _btnXacNhan.Click += BtnXacNhan_Click;
+            _btnGuiYeuCau.Click += BtnGuiYeuCau_Click;
 
-            card.Controls.Add(_chkShowPass);
             card.Controls.Add(btnHuy);
-            card.Controls.Add(_btnXacNhan);
+            card.Controls.Add(_btnGuiYeuCau);
             body.Controls.Add(card);
 
             Controls.Add(body);
             Controls.Add(header);
 
-            AcceptButton = _btnXacNhan;
+            AcceptButton = _btnGuiYeuCau;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             ResumeLayout(false);
             PerformLayout();
         }
 
-        private static TextBox AddField(
-            Control parent,
-            string label,
-            string placeholder,
-            bool isPassword,
-            ref int y)
+        private static TextBox AddField(Control parent, string label, string placeholder, ref int y)
         {
             parent.Controls.Add(new Label
             {
@@ -177,56 +185,25 @@ namespace QuanLyChamCong
             var txt = new TextBox
             {
                 Location = new Point(22, y + 23),
-                Size = new Size(386, 29),
+                Size = new Size(406, 29),
                 Font = new Font("Segoe UI", 10.5F),
-                PlaceholderText = placeholder,
-                UseSystemPasswordChar = isPassword
+                PlaceholderText = placeholder
             };
             parent.Controls.Add(txt);
             y += 66;
             return txt;
         }
 
-        private async void BtnXacNhan_Click(object? sender, EventArgs e)
+        private async void BtnGuiYeuCau_Click(object? sender, EventArgs e)
         {
             string maNV = _txtMaNV.Text.Trim();
-            string ten = _txtTen.Text.Trim();
-            string matKhauMoi = _txtMatKhauMoi.Text;
-            string xacNhan = _txtXacNhan.Text;
-
-            if (string.IsNullOrWhiteSpace(maNV) ||
-                string.IsNullOrWhiteSpace(ten) ||
-                string.IsNullOrEmpty(matKhauMoi))
+            if (string.IsNullOrWhiteSpace(maNV))
             {
-                MessageBox.Show(
-                    "Vui lòng nhập đầy đủ mã nhân viên, họ tên đã đăng ký và mật khẩu mới.",
-                    "Thiếu thông tin",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                MessageBox.Show("Vui lòng nhập mã nhân viên (Username).", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (matKhauMoi.Length < 6)
-            {
-                MessageBox.Show(
-                    "Mật khẩu mới phải có ít nhất 6 ký tự.",
-                    "Mật khẩu yếu",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (matKhauMoi != xacNhan)
-            {
-                MessageBox.Show(
-                    "Mật khẩu xác nhận không khớp.",
-                    "Lỗi xác nhận",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            _btnXacNhan.Enabled = false;
+            _btnGuiYeuCau.Enabled = false;
             try
             {
                 ResponsePacket res = await TcpClientHelper.SendRequestAsync(
@@ -236,8 +213,8 @@ namespace QuanLyChamCong
                     data: new ForgotPasswordRequestData
                     {
                         MaNV = maNV,
-                        Ten = ten,
-                        MatKhauMoi = matKhauMoi
+                        ThongTinLienHe = _txtLienHe.Text.Trim(),
+                        LyDo = _txtLyDo.Text.Trim()
                     });
 
                 if (IsDisposed)
@@ -245,28 +222,20 @@ namespace QuanLyChamCong
 
                 if (res.Success)
                 {
-                    ResetMaNV = maNV;
-                    MessageBox.Show(
-                        res.Message,
-                        "Khôi phục mật khẩu",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information);
+                    RequestedMaNV = maNV;
+                    MessageBox.Show(res.Message, "Đã gửi yêu cầu", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     DialogResult = DialogResult.OK;
                     Close();
                 }
                 else
                 {
-                    MessageBox.Show(
-                        res.FormatErrorDisplay("Khôi phục mật khẩu thất bại."),
-                        "Lỗi khôi phục",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
+                    MessageBox.Show(res.FormatErrorDisplay("Không thể gửi yêu cầu."), "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             finally
             {
                 if (!IsDisposed)
-                    _btnXacNhan.Enabled = true;
+                    _btnGuiYeuCau.Enabled = true;
             }
         }
     }
