@@ -5,7 +5,13 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Include="../WinFormsApp1/UI/UiTheme.cs;../WinFormsApp1/UI/ModernControls.cs;../WinFormsApp1/UI/UitStyle.cs;../WinFormsApp1/UI/UitLayout.cs" Link="UI/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../WinFormsApp1/Assets/*.png" Exclude="../WinFormsApp1/Assets/planner.png"
+                      Link="Assets/%(Filename)%(Extension)" LogicalName="UIT.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

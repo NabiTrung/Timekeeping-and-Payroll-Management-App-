@@ -1,5 +1,7 @@
 
 using System;
+using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
@@ -17,11 +19,29 @@ namespace AttendanceClientTest
 
         public Form1()
         {
-            InitializeComponent();
+            var status = new StatusPillLabel();
+            status.SetState("TCP  ·  8888", UitStyle.LightBlue, UitStyle.DeepBlue);
+            var body = Workspace(this, "Máy khách thử nghiệm", "Kiểm tra kết nối và gửi yêu cầu chấm công",
+                900, 530, 792, 410, status: status);
+            txtServerIP = Input("Địa chỉ IP", "127.0.0.1");
+            btnConnect = Primary("Kết nối", "run", btnConnect_Click);
+            btnDisconnect = Warning("Ngắt kết nối", "stop", btnDisconnect_Click, true);
+            btnCheckIn = Secondary("Chấm công", "connect", btnCheckIn_Click);
+            var controls = Row(10, (Framed(txtServerIP, "Địa chỉ máy chủ", "server"), -1),
+                (btnConnect, 120), (btnDisconnect, 150), (btnCheckIn, 144));
 
-            btnConnect.Click += btnConnect_Click;
-            btnDisconnect.Click += btnDisconnect_Click;
-            btnCheckIn.Click += btnCheckIn_Click;
+            txtLog = new TextBox
+            {
+                ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(16, 38, 71),
+                ForeColor = Color.FromArgb(227, 238, 251), Font = new Font("Consolas", 10f),
+                AccessibleName = "Nhật ký kết nối"
+            };
+            var log = new RoundedPanel { CardColor = txtLog.BackColor, BorderThickness = 0 };
+            Arrange(log, false, 14, 0, (txtLog, -1));
+            Arrange(body, false, 0, 14, (Sheet(14, 0, (controls, -1)), 70),
+                (Sheet(16, 10, (Heading("Nhật ký kết nối"), 27), (log, -1)), -1));
+            UitStyle.FinishLayout(this);
 
             btnDisconnect.Enabled = false;
             btnCheckIn.Enabled = false;

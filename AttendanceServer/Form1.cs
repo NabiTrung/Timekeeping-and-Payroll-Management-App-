@@ -1,4 +1,6 @@
 using System;
+using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
@@ -19,10 +21,26 @@ namespace AttendanceServer
 
         public Form1()
         {
-            InitializeComponent();
+            var status = new StatusPillLabel();
+            status.SetState("TCP  ·  8888", UitStyle.LightBlue, UitStyle.DeepBlue);
+            var body = Workspace(this, "Máy chủ thử nghiệm", "Theo dõi kết nối và kiểm tra yêu cầu chấm công",
+                840, 530, 720, 410, status: status);
+            btnStart = Primary("Khởi động", "run", btnStart_Click);
+            btnStop = Warning("Dừng máy chủ", "stop", btnStop_Click, true);
+            var controls = Row(12, (Heading("Điều khiển máy chủ"), -1), (btnStart, 152), (btnStop, 174));
 
-            btnStart.Click += btnStart_Click;
-            btnStop.Click += btnStop_Click;
+            txtLog = new TextBox
+            {
+                ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(16, 38, 71),
+                ForeColor = Color.FromArgb(227, 238, 251), Font = new Font("Consolas", 10f),
+                AccessibleName = "Nhật ký kết nối"
+            };
+            var log = new RoundedPanel { CardColor = txtLog.BackColor, BorderThickness = 0 };
+            Arrange(log, false, 14, 0, (txtLog, -1));
+            Arrange(body, false, 0, 14, (Sheet(14, 0, (controls, -1)), 70),
+                (Sheet(16, 10, (Heading("Nhật ký kết nối"), 27), (log, -1)), -1));
+            UitStyle.FinishLayout(this);
 
             btnStop.Enabled = false;
 
