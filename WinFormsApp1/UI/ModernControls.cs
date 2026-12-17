@@ -40,7 +40,7 @@ namespace QuanLyChamCong.UI
             Control? p = Parent;
             while (p != null && p.BackColor == Color.Transparent)
                 p = p.Parent;
-            e.Graphics.Clear(p?.BackColor ?? UiTheme.Canvas);
+            e.Graphics.Clear(Parent is RoundedPanel card ? card.CardColor : p?.BackColor ?? UiTheme.Canvas);
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
@@ -165,7 +165,7 @@ namespace QuanLyChamCong.UI
             Control? p = Parent;
             while (p != null && p.BackColor == Color.Transparent)
                 p = p.Parent;
-            Color parentBack = p?.BackColor ?? UiTheme.Canvas;
+            Color parentBack = Parent is RoundedPanel card ? card.CardColor : p?.BackColor ?? UiTheme.Canvas;
             g.Clear(parentBack);
 
             Color fill = BaseColor;
@@ -197,13 +197,54 @@ namespace QuanLyChamCong.UI
             }
 
             Color textColor = Enabled ? ForeColor : Color.FromArgb(100, 116, 139);
-            TextRenderer.DrawText(
-                g,
-                Text,
-                Font,
-                ClientRectangle,
-                textColor,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            DrawContent(g, textColor);
+            if (Focused && ShowFocusCues)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4), textColor, fill);
+        }
+
+        private void DrawContent(Graphics g, Color color)
+        {
+            Rectangle bounds = ClientRectangle;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+
+            const TextFormatFlags common = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+            const TextFormatFlags line = common | TextFormatFlags.SingleLine;
+            string caption = Text;
+            // Đo toàn bộ nhãn để căn biểu tượng. Vùng vẽ chữ dùng phần còn lại của nút.
+            int width = caption.Length == 0 ? 0 : TextRenderer.MeasureText(
+                g, caption, Font, new Size(int.MaxValue, int.MaxValue), line).Width;
+            var alignment = TextFormatFlags.HorizontalCenter;
+            int margin = LogicalToDeviceUnits(4);
+            if (Image is Image icon)
+            {
+                int size = Math.Min(LogicalToDeviceUnits(19), Math.Min(bounds.Width, bounds.Height));
+                int spare = bounds.Width - size - width;
+                int gap = caption.Length == 0 ? 0 : Math.Min(LogicalToDeviceUnits(10), spare - 2 * margin);
+
+                // Khi thiếu chỗ, ưu tiên tên thao tác hơn biểu tượng trang trí.
+                if (caption.Length == 0 || gap >= margin)
+                {
+                    bool trailing = TextImageRelation == TextImageRelation.TextBeforeImage;
+                    int offset = (spare - gap) / 2;
+                    if (TextAlign == ContentAlignment.MiddleLeft && caption.Length > 0)
+                        offset = Math.Min(LogicalToDeviceUnits(14), offset);
+                    int imageX = trailing ? bounds.Width - offset - size : offset;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(icon, imageX, (bounds.Height - size) / 2, size, size);
+                    if (caption.Length == 0) return;
+
+                    int start = trailing ? margin : imageX + size + gap;
+                    int end = trailing ? imageX - gap : bounds.Width - margin;
+                    bounds = Rectangle.FromLTRB(start, 0, end, bounds.Height);
+                    alignment = trailing ? TextFormatFlags.Right : TextFormatFlags.Left;
+                }
+            }
+
+            if (caption.Length == 0) return;
+            var flags = width <= bounds.Width
+                ? line | TextFormatFlags.VerticalCenter
+                : common | TextFormatFlags.WordBreak;
+            TextRenderer.DrawText(g, caption, Font, bounds, color, flags | alignment);
         }
     }
 

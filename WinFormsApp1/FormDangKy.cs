@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 
 namespace QuanLyChamCong
 {
@@ -21,7 +22,6 @@ namespace QuanLyChamCong
         private TextBox _txtMatKhau = null!;
         private TextBox _txtXacNhan = null!;
         private ModernButton _btnDangKy = null!;
-        private ModernButton _btnHuy = null!;
 
         public string RegisteredMaNV { get; private set; } = string.Empty;
 
@@ -35,187 +35,27 @@ namespace QuanLyChamCong
             _sessionToken = sessionToken;
             _adminMaNV = adminMaNV;
             InitializeLayout();
-            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = "Cấp tài khoản nhân viên (Admin)";
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ClientSize = new Size(510, 665);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
+            _txtMaNV = Input("Ví dụ NV003");
+            _txtTen = Input("Nhập họ và tên");
+            _cboChucVu = Roles();
+            _txtNgayCongChuan = Input(value: "26");
+            _txtMucLuong = Input(value: "8000000");
+            _txtMatKhau = Input("Tối thiểu 6 ký tự", password: true);
+            _txtXacNhan = Input("Nhập lại mật khẩu", password: true);
+            _btnDangKy = Primary("Tạo tài khoản", "add", btnDangKy_Click);
 
-            var header = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 76,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(22, 10, 22, 10)
-            };
-
-            var titleStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "TẠO TÀI KHOẢN NHÂN VIÊN MỚI",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            }, 0, 0);
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "Chỉ Quản trị viên (Admin) được cấp tài khoản, vai trò, mức lương & ngày công chuẩn",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            }, 0, 1);
-
-            header.Controls.Add(titleStack);
-
-            var body = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(22, 16, 22, 20)
-            };
-
-            var card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(22, 18, 22, 18)
-            };
-
-            int y = 18;
-            _txtMaNV = AddField(card, "Mã nhân viên *", "Ví dụ: NV003", ref y);
-            _txtTen = AddField(card, "Họ và tên *", "Ví dụ: Lê Văn Minh", ref y);
-
-            // Role + Standard workdays side-by-side
-            card.Controls.Add(new Label
-            {
-                Text = "Vai trò (Role)",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(22, y)
-            });
-            card.Controls.Add(new Label
-            {
-                Text = "Ngày công chuẩn / kỳ",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(236, y)
-            });
-
-            _cboChucVu = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(22, y + 23),
-                Size = new Size(198, 29),
-                Font = UiTheme.FontBody
-            };
-            _cboChucVu.Items.AddRange(new object[] { "NhanVien", "Admin" });
-            _cboChucVu.SelectedIndex = 0;
-
-            _txtNgayCongChuan = new TextBox
-            {
-                Location = new Point(236, y + 23),
-                Size = new Size(202, 29),
-                Font = new Font("Segoe UI", 10.5F),
-                Text = "26"
-            };
-
-            card.Controls.Add(_cboChucVu);
-            card.Controls.Add(_txtNgayCongChuan);
-            y += 66;
-
-            _txtMucLuong = AddField(card, "Mức lương cơ bản (VNĐ/tháng)", "8000000", ref y);
-            _txtMucLuong.Text = "8000000";
-
-            _txtMatKhau = AddField(card, "Mật khẩu khởi tạo (tối thiểu 6 ký tự) *", "Nhập mật khẩu...", ref y, isPassword: true);
-            _txtXacNhan = AddField(card, "Xác nhận mật khẩu *", "Nhập lại mật khẩu...", ref y, isPassword: true);
-
-            _btnHuy = new ModernButton
-            {
-                Text = "Hủy bỏ",
-                Location = new Point(22, y + 8),
-                Size = new Size(140, 42),
-                BaseColor = UiTheme.SurfaceAlt,
-                HoverColor = UiTheme.Border,
-                ForeColor = UiTheme.TextPrimary,
-                BorderColor = UiTheme.Border
-            };
-            _btnHuy.Click += (_, _) => Close();
-
-            _btnDangKy = new ModernButton
-            {
-                Text = "Tạo tài khoản nhân viên",
-                Location = new Point(174, y + 8),
-                Size = new Size(264, 42),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark
-            };
-            _btnDangKy.Click += btnDangKy_Click;
-
-            card.Controls.Add(_btnHuy);
-            card.Controls.Add(_btnDangKy);
-            body.Controls.Add(card);
-
-            Controls.Add(body);
-            Controls.Add(header);
-
-            AcceptButton = _btnDangKy;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
-        }
-
-        private static TextBox AddField(Control parent, string label, string placeholder, ref int y, bool isPassword = false)
-        {
-            var lbl = new Label
-            {
-                Text = label,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(22, y),
-                UseMnemonic = false
-            };
-
-            var txt = new TextBox
-            {
-                Location = new Point(22, y + 23),
-                Size = new Size(416, 29),
-                Font = new Font("Segoe UI", 10.5F),
-                PlaceholderText = placeholder,
-                UseSystemPasswordChar = isPassword
-            };
-
-            parent.Controls.Add(lbl);
-            parent.Controls.Add(txt);
-            y += 66;
-            return txt;
+            Dialog(this, "Tạo tài khoản nhân viên", "Thiết lập thông tin đăng nhập, vai trò và mức lương.", _btnDangKy,
+            [
+                (Row(14, (Editor("Mã nhân viên", _txtMaNV, "badge"), 188), (Editor("Họ và tên", _txtTen, "user"), -1)), 66),
+                (Row(14, (Editor("Vai trò", _cboChucVu), 188), (Editor("Ngày công chuẩn mỗi kỳ", _txtNgayCongChuan), -1)), 66),
+                (Editor("Lương cơ bản mỗi tháng (đồng)", _txtMucLuong, "pay"), 66),
+                (Row(14, (Editor("Mật khẩu ban đầu", _txtMatKhau), -1),
+                    (Editor("Xác nhận mật khẩu", _txtXacNhan), -1)), 66)
+            ], width: 628);
         }
 
         private async void btnDangKy_Click(object? sender, EventArgs e)

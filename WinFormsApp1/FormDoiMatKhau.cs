@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 
 namespace QuanLyChamCong
 {
@@ -24,127 +25,23 @@ namespace QuanLyChamCong
             _sessionToken = sessionToken;
             _mandatory = mandatory;
             InitializeLayout();
-            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = _mandatory ? "Bắt buộc đổi mật khẩu mới" : "Đổi mật khẩu";
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ClientSize = new Size(460, _mandatory ? 460 : 410);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
-
-            var header = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 62,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(22, 16, 22, 12)
-            };
-
-            header.Controls.Add(new Label
-            {
-                Text = _mandatory ? $"BẮT BUỘC ĐỔI MẬT KHẨU ({_maNV})" : $"ĐỔI MẬT KHẨU ({_maNV})",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(22, 18)
-            });
-
-            var body = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(20)
-            };
-
-            var card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(22)
-            };
-
-            int y = 20;
-            if (_mandatory)
-            {
-                var lblNotice = new Label
-                {
-                    Text = "Bạn đang đăng nhập bằng mật khẩu tạm do Admin cấp. Vui lòng đổi sang mật khẩu mới để tiếp tục.",
-                    Font = UiTheme.FontSmallBold,
-                    ForeColor = UiTheme.AmberText,
-                    BackColor = UiTheme.AmberSoft,
-                    Location = new Point(22, y),
-                    Size = new Size(375, 42),
-                    Padding = new Padding(8, 6, 8, 6)
-                };
-                card.Controls.Add(lblNotice);
-                y += 52;
-            }
-
-            _txtCu = AddPassField(card, _mandatory ? "Mật khẩu tạm hiện tại" : "Mật khẩu hiện tại", ref y);
-            _txtMoi = AddPassField(card, "Mật khẩu mới (tối thiểu 6 ký tự)", ref y);
-            _txtXacNhan = AddPassField(card, "Xác nhận mật khẩu mới", ref y);
-
-            var btnHuy = new ModernButton
-            {
-                Text = _mandatory ? "Đăng xuất / Hủy" : "Hủy",
-                Location = new Point(22, y + 8),
-                Size = new Size(135, 40),
-                BaseColor = UiTheme.SurfaceAlt,
-                HoverColor = UiTheme.Border,
-                ForeColor = UiTheme.TextPrimary,
-                BorderColor = UiTheme.Border
-            };
-            btnHuy.Click += (_, _) => Close();
-
-            _btnLuu = new ModernButton
-            {
-                Text = "Cập nhật mật khẩu",
-                Location = new Point(169, y + 8),
-                Size = new Size(228, 40),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark
-            };
-            _btnLuu.Click += BtnLuu_Click;
-
-            card.Controls.Add(btnHuy);
-            card.Controls.Add(_btnLuu);
-            body.Controls.Add(card);
-
-            Controls.Add(body);
-            Controls.Add(header);
-            AcceptButton = _btnLuu;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
-        }
-
-        private static TextBox AddPassField(Control parent, string label, ref int y)
-        {
-            parent.Controls.Add(new Label
-            {
-                Text = label,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(22, y)
-            });
-
-            var txt = new TextBox
-            {
-                Location = new Point(22, y + 23),
-                Size = new Size(375, 29),
-                Font = new Font("Segoe UI", 10.5F),
-                UseSystemPasswordChar = true
-            };
-            parent.Controls.Add(txt);
-            y += 70;
-            return txt;
+            _txtCu = Input(_mandatory ? "Nhập mật khẩu tạm" : "Nhập mật khẩu hiện tại", password: true);
+            _txtMoi = Input("Tối thiểu 6 ký tự", password: true);
+            _txtXacNhan = Input("Nhập lại mật khẩu mới", password: true);
+            _btnLuu = Primary("Cập nhật mật khẩu", "ok", BtnLuu_Click);
+            string subtitle = _mandatory
+                ? "Bạn cần đổi mật khẩu tạm để tiếp tục đăng nhập."
+                : $"Tài khoản nhân viên  ·  {_maNV}";
+            Dialog(this, _mandatory ? "Đổi mật khẩu tạm" : "Đổi mật khẩu", subtitle, _btnLuu,
+            [
+                (Editor(_mandatory ? $"Mật khẩu tạm của {_maNV}" : "Mật khẩu hiện tại", _txtCu, "key"), 68),
+                (Editor("Mật khẩu mới", _txtMoi, "key"), 68),
+                (Editor("Xác nhận mật khẩu mới", _txtXacNhan, "key"), 68)
+            ], _mandatory ? "Đăng xuất" : "Hủy", 512);
         }
 
         private async void BtnLuu_Click(object? sender, EventArgs e)

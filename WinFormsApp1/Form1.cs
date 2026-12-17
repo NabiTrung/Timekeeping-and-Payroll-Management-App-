@@ -12,10 +12,10 @@ namespace WinFormsApp1
     {
         private TextBox _txtMaNV = null!;
         private TextBox _txtMatKhau = null!;
-        private CheckBox _chkShowPass = null!;
         private LinkLabel _lnkQuenMatKhau = null!;
         private TextBox _txtHost = null!;
         private TextBox _txtPort = null!;
+        private ModernButton _showPassword = null!;
         private ModernButton _btnDangNhap = null!;
         private ModernButton _btnKiemTra = null!;
         private Label _lblConnStatus = null!;
@@ -23,258 +23,145 @@ namespace WinFormsApp1
         public Form1()
         {
             InitializeLayout();
-            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
             SuspendLayout();
-            Text = "Đăng nhập — Hệ thống Quản lý Chấm công";
+            Text = "Đăng nhập | Chấm công UIT";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            ClientSize = new Size(920, 580);
-            BackColor = UiTheme.Canvas;
+            ClientSize = new Size(936, 584);
+            BackColor = Color.White;
             Font = UiTheme.FontBody;
 
-            // Left Brand Panel
-            var leftPanel = new Panel
+            var page = UitStyle.Page(this, 772, 486);
+            var brand = CreateBrand();
+            var login = CreateLoginPanel();
+            page.Controls.AddRange(new Control[] { login, brand });
+            page.Layout += (_, _) =>
             {
-                Dock = DockStyle.Left,
-                Width = 365,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(32, 34, 28, 26)
+                int width = Math.Min(page.Height * 416 / 584, page.Width - page.LogicalToDeviceUnits(446));
+                brand.SetBounds(0, 0, width, page.Height);
+                login.SetBounds(width, 0, page.Width - width, page.Height);
             };
+            AcceptButton = _btnDangNhap;
+            Shown += (_, _) => _txtMaNV.Focus();
+            UitStyle.FinishLayout(this);
+        }
 
-            var logo = new BrandLogoPanel
+        private static Panel CreateBrand()
+        {
+            var panel = new Panel
             {
-                Size = new Size(68, 68),
-                Location = new Point(32, 36)
+                BackgroundImage = UitStyle.Art("planner"), BackgroundImageLayout = ImageLayout.Stretch,
+                BackColor = UitStyle.Canvas, TabStop = false
             };
-
-            var lblBrand = new Label
+            var logo = UitStyle.Logo();
+            var title = UitStyle.Label("Quản lý chấm công", new Font("Segoe UI", 19f, FontStyle.Bold),
+                UitStyle.DeepBlue, ContentAlignment.MiddleCenter);
+            var detail = UitStyle.Label("Theo dõi giờ làm và thu nhập", UitStyle.Input,
+                UitStyle.Muted, ContentAlignment.MiddleCenter);
+            panel.Controls.AddRange(new Control[] { logo, title, detail });
+            panel.Layout += (_, _) =>
             {
-                Text = "QUẢN LÝ\nCHẤM CÔNG",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 21F, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(30, 120)
+                int h = panel.Height;
+                logo.SetBounds(0, h * 44 / 584, panel.Width, h * 136 / 584);
+                title.SetBounds(0, h * 191 / 584, panel.Width, h * 47 / 584);
+                detail.SetBounds(0, h * 239 / 584, panel.Width, h * 29 / 584);
             };
+            return panel;
+        }
 
-            var lblTagline = new Label
-            {
-                Text = "Nền tảng chấm công Client–Server thông minh, xác thực Camera và tự động hóa bảng lương.",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = new Font("Segoe UI", 9.8F),
-                Size = new Size(300, 56),
-                Location = new Point(32, 212)
-            };
-
-            var features = new Label
-            {
-                Text = "✓  Chấm công Check-In / Check-Out theo ca\n\n" +
-                       "✓  Chụp ảnh xác thực qua Webcam / Ảnh\n\n" +
-                       "✓  Tính lương tự động từ Mức lương (MucLuong)\n\n" +
-                       "✓  Thống kê biểu đồ trực quan & Xuất Excel",
-                ForeColor = Color.FromArgb(226, 232, 240),
-                Font = new Font("Segoe UI", 9.8F),
-                UseMnemonic = false,
-                Size = new Size(305, 195),
-                Location = new Point(32, 282)
-            };
-
-            var lblDemoHint = new Label
-            {
-                Text = "Bảo mật mật khẩu BCrypt  •  Kết nối TCP/JSON",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmallBold,
-                AutoSize = true,
-                Location = new Point(32, 526)
-            };
-
-            leftPanel.Controls.Add(logo);
-            leftPanel.Controls.Add(lblBrand);
-            leftPanel.Controls.Add(lblTagline);
-            leftPanel.Controls.Add(features);
-            leftPanel.Controls.Add(lblDemoHint);
-
-            // Right Form Area
-            var rightArea = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = UiTheme.Canvas,
-                Padding = new Padding(36, 30, 36, 30)
-            };
-
-            var card = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(32, 26, 32, 24)
-            };
-
-            var lblWelcome = new Label
-            {
-                Text = "Chào mừng trở lại",
-                Font = new Font("Segoe UI", 18F, FontStyle.Bold),
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(32, 26)
-            };
-
-            var lblPrompt = new Label
-            {
-                Text = "Đăng nhập bằng mã nhân viên để bắt đầu ca làm việc",
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                AutoSize = true,
-                Location = new Point(34, 62)
-            };
-
-            var lblMaNV = new Label
-            {
-                Text = "Mã nhân viên",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(32, 100)
-            };
-
+        private Panel CreateLoginPanel()
+        {
+            var panel = new Panel { BackColor = Color.White, TabIndex = 0 };
+            var title = UitStyle.Label("Đăng nhập", UiTheme.FontHero, UitStyle.Ink);
+            var intro = UitStyle.Label("Nhập mã nhân viên và mật khẩu để tiếp tục.", UiTheme.FontBody, UitStyle.Muted);
+            var employee = UitStyle.Label("Mã nhân viên", UiTheme.FontBodyBold, UitStyle.Ink);
+            var password = UitStyle.Label("Mật khẩu", UiTheme.FontBodyBold, UitStyle.Ink);
             _txtMaNV = new TextBox
             {
-                Location = new Point(32, 124),
-                Size = new Size(418, 30),
-                Font = new Font("Segoe UI", 11F),
-                PlaceholderText = "Nhập mã nhân viên..."
+                Font = UitStyle.Input, AccessibleName = employee.Text, PlaceholderText = "Nhập mã nhân viên"
             };
-
-            var lblMatKhau = new Label
-            {
-                Text = "Mật khẩu",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(32, 168)
-            };
-
             _txtMatKhau = new TextBox
             {
-                Location = new Point(32, 192),
-                Size = new Size(418, 30),
-                Font = new Font("Segoe UI", 11F),
-                UseSystemPasswordChar = true,
-                PlaceholderText = "Nhập mật khẩu..."
+                Font = UitStyle.Input, AccessibleName = password.Text, PlaceholderText = "Nhập mật khẩu",
+                UseSystemPasswordChar = true
             };
 
-            _chkShowPass = new CheckBox
-            {
-                Text = "Hiện mật khẩu",
-                AutoSize = true,
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                Location = new Point(32, 230)
-            };
-            _chkShowPass.CheckedChanged += (_, _) => _txtMatKhau.UseSystemPasswordChar = !_chkShowPass.Checked;
-
+            _showPassword = UitStyle.Button("", "eye", Color.White, UitStyle.Canvas, UitStyle.Muted);
+            _showPassword.AccessibleName = "Hiện mật khẩu";
+            _showPassword.Click += (_, _) => SetPasswordMask(!_txtMatKhau.UseSystemPasswordChar);
+            var employeeField = UitStyle.Field(_txtMaNV, "user");
+            var passwordField = UitStyle.Field(_txtMatKhau, "key", _showPassword);
+            employeeField.TabIndex = 0;
+            passwordField.TabIndex = 1;
             _lnkQuenMatKhau = new LinkLabel
             {
-                Text = "Quên mật khẩu?",
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleRight,
-                Font = UiTheme.FontSmallBold,
-                LinkColor = UiTheme.Primary,
-                ActiveLinkColor = UiTheme.PrimaryDark,
-                VisitedLinkColor = UiTheme.Primary,
-                LinkBehavior = LinkBehavior.HoverUnderline,
-                BackColor = Color.Transparent,
-                Location = new Point(280, 227),
-                Size = new Size(170, 24)
+                Text = "Quên mật khẩu?", TabIndex = 2, TextAlign = ContentAlignment.MiddleRight,
+                LinkBehavior = LinkBehavior.HoverUnderline, Font = UiTheme.FontSmallBold,
+                LinkColor = UitStyle.Blue, ActiveLinkColor = UitStyle.DeepBlue, VisitedLinkColor = UitStyle.Blue
             };
             _lnkQuenMatKhau.LinkClicked += lnkQuenMatKhau_LinkClicked;
-
-            // Server endpoint config row
-            var lblEndpoint = new Label
-            {
-                Text = "Máy chủ TCP:",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextSecondary,
-                AutoSize = true,
-                Location = new Point(32, 268)
-            };
-
-            _txtHost = new TextBox
-            {
-                Text = TcpClientHelper.ServerHost,
-                Location = new Point(132, 264),
-                Size = new Size(218, 27),
-                Font = UiTheme.FontSmall
-            };
-
-            _txtPort = new TextBox
-            {
-                Text = TcpClientHelper.ServerPort.ToString(),
-                Location = new Point(358, 264),
-                Size = new Size(92, 27),
-                Font = UiTheme.FontSmall
-            };
-
-            _btnDangNhap = new ModernButton
-            {
-                Text = "ĐĂNG NHẬP",
-                Location = new Point(32, 312),
-                Size = new Size(418, 46),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark,
-                Font = new Font("Segoe UI", 11F, FontStyle.Bold)
-            };
+            _btnDangNhap = UitStyle.Button("Đăng nhập", "login", UitStyle.Blue, UitStyle.DeepBlue, Color.White);
+            _btnDangNhap.TextImageRelation = TextImageRelation.TextBeforeImage;
+            _btnDangNhap.Font = UitStyle.Action;
+            _btnDangNhap.TabIndex = 3;
             _btnDangNhap.Click += btnDangNhap_Click;
 
-            _btnKiemTra = new ModernButton
-            {
-                Text = "Kiểm tra kết nối tới Server",
-                Location = new Point(32, 370),
-                Size = new Size(418, 40),
-                BaseColor = UiTheme.EmeraldSoft,
-                HoverColor = Color.FromArgb(187, 247, 208),
-                ForeColor = UiTheme.EmeraldText,
-                BorderColor = Color.FromArgb(134, 239, 172),
-                Font = UiTheme.FontSmallBold
-            };
+            var rule = new Panel { BackColor = UitStyle.Line };
+            var host = UitStyle.Label("Máy chủ TCP", UiTheme.FontSmallBold, UitStyle.Muted);
+            var port = UitStyle.Label("Cổng", UiTheme.FontSmallBold, UitStyle.Muted);
+            _txtHost = new TextBox { Text = TcpClientHelper.ServerHost, Font = UiTheme.FontBody, AccessibleName = host.Text };
+            _txtPort = new TextBox { Text = TcpClientHelper.ServerPort.ToString(), Font = UiTheme.FontBody, AccessibleName = port.Text };
+            var hostField = UitStyle.Field(_txtHost, "server");
+            var portField = UitStyle.Field(_txtPort);
+            hostField.TabIndex = 4;
+            portField.TabIndex = 5;
+            _btnKiemTra = UitStyle.Button("Kiểm tra", "connect", UitStyle.LightBlue, UitStyle.LightHover, UitStyle.DeepBlue);
+            _btnKiemTra.AccessibleName = "Kiểm tra kết nối máy chủ";
+            _btnKiemTra.TabIndex = 6;
             _btnKiemTra.Click += btnKiemTra_Click;
+            _lblConnStatus = UitStyle.Label("Bạn có thể kiểm tra kết nối trước khi đăng nhập.",
+                UiTheme.FontSmall, UitStyle.Muted, ContentAlignment.TopLeft);
 
-            _lblConnStatus = new Label
+            panel.Controls.AddRange(new Control[] { title, intro, employee, employeeField, password, passwordField,
+                _lnkQuenMatKhau, _btnDangNhap, rule, host, port, hostField, portField, _btnKiemTra, _lblConnStatus });
+            panel.Layout += (_, _) =>
             {
-                Text = "Nhấn 'Kiểm tra kết nối' để xác nhận Server đang chạy. Tài khoản mới do Admin cấp.",
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                Location = new Point(32, 426),
-                Size = new Size(418, 42)
+                int D(int n) => panel.LogicalToDeviceUnits(n);
+                int Y(int n) => (int)Math.Round(n * panel.Height / 584.0);
+                int w = Math.Min(D(408), panel.Width - D(52));
+                int x = (panel.Width - w) / 2;
+                int testX = x + w - D(114);
+                int portX = testX - D(92);
+                title.SetBounds(x, Y(49), w, Y(48));
+                intro.SetBounds(x, Y(99), w, Y(26));
+                employee.SetBounds(x, Y(152), w, Y(24));
+                employeeField.SetBounds(x, Y(182), w, Y(47));
+                password.SetBounds(x, Y(249), w / 2, Y(24));
+                _lnkQuenMatKhau.SetBounds(x + w / 2, Y(249), w - w / 2, Y(24));
+                passwordField.SetBounds(x, Y(279), w, Y(47));
+                _btnDangNhap.SetBounds(x, Y(352), w, Y(49));
+                rule.SetBounds(x, Y(430), w, D(1));
+                int hostWidth = Math.Max(1, portX - x - D(10));
+                host.SetBounds(x, Y(450), hostWidth, Y(23));
+                port.SetBounds(portX, Y(450), D(82), Y(23));
+                hostField.SetBounds(x, Y(478), hostWidth, Y(42));
+                portField.SetBounds(portX, Y(478), D(82), Y(42));
+                _btnKiemTra.SetBounds(testX, Y(478), D(114), Y(42));
+                _lblConnStatus.SetBounds(x, Y(533), w, Y(49));
             };
+            return panel;
+        }
 
-            card.Controls.Add(_lblConnStatus);
-            card.Controls.Add(_btnKiemTra);
-            card.Controls.Add(_btnDangNhap);
-            card.Controls.Add(_txtPort);
-            card.Controls.Add(_txtHost);
-            card.Controls.Add(lblEndpoint);
-            card.Controls.Add(_lnkQuenMatKhau);
-            card.Controls.Add(_chkShowPass);
-            card.Controls.Add(_txtMatKhau);
-            card.Controls.Add(lblMatKhau);
-            card.Controls.Add(_txtMaNV);
-            card.Controls.Add(lblMaNV);
-            card.Controls.Add(lblPrompt);
-            card.Controls.Add(lblWelcome);
-
-            rightArea.Controls.Add(card);
-
-            Controls.Add(rightArea);
-            Controls.Add(leftPanel);
-
-            AcceptButton = _btnDangNhap;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+        private void SetPasswordMask(bool masked)
+        {
+            _txtMatKhau.UseSystemPasswordChar = masked;
+            _showPassword.Image = UitStyle.Art(masked ? "eye" : "hide");
+            _showPassword.AccessibleName = masked ? "Hiện mật khẩu" : "Ẩn mật khẩu";
         }
 
         private bool ApplyServerEndpointFromInputs()
@@ -401,6 +288,7 @@ namespace WinFormsApp1
                     if (!IsDisposed)
                     {
                         _txtMatKhau.Clear();
+                        SetPasswordMask(true);
                         _lblConnStatus.ForeColor = UiTheme.TextSecondary;
                         _lblConnStatus.Text = "Đã đăng xuất. Sẵn sàng cho phiên làm việc mới.";
                         Show();
@@ -434,8 +322,9 @@ namespace WinFormsApp1
             {
                 _txtMaNV.Text = form.RequestedMaNV;
                 _txtMatKhau.Clear();
+                SetPasswordMask(true);
                 _lblConnStatus.ForeColor = UiTheme.InfoText;
-                _lblConnStatus.Text = $"✓ Đã gửi yêu cầu khôi phục MK cho '{form.RequestedMaNV}'. Chờ Admin duyệt.";
+                _lblConnStatus.Text = $"✓ Đã gửi yêu cầu khôi phục mật khẩu cho '{form.RequestedMaNV}'. Chờ Admin duyệt.";
             }
         }
     }

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 
 namespace QuanLyChamCong
 {
@@ -31,181 +32,38 @@ namespace QuanLyChamCong
             _employees = employees;
 
             InitializeLayout();
-            Load += (_, _) => UiTheme.ApplyDpiPolish(this);
         }
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = "Tạo & Gán ca Tăng ca (Admin)";
-            StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ClientSize = new Size(490, 560);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
-
-            var header = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 76,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(22, 10, 22, 10)
-            };
-
-            var titleStack = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
-            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "TẠO CA TĂNG CA (OVERTIME)",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            }, 0, 0);
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "Chỉ Admin được gán tăng ca • Tiền OT = Số giờ × Đơn giá giờ × Hệ số lương",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            }, 0, 1);
-
-            header.Controls.Add(titleStack);
-
-            var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20) };
-            var card = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(20) };
-
-            int y = 16;
-            card.Controls.Add(new Label { Text = "Chọn nhân viên", Font = UiTheme.FontSmallBold, Location = new Point(20, y), AutoSize = true });
-            _cboNhanVien = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(20, y + 22),
-                Size = new Size(408, 30),
-                Font = UiTheme.FontBody
-            };
-            foreach (EmployeeDto emp in _employees)
-                _cboNhanVien.Items.Add($"{emp.MaNV} — {emp.Ten}");
-            if (_cboNhanVien.Items.Count > 0)
-                _cboNhanVien.SelectedIndex = 0;
-            card.Controls.Add(_cboNhanVien);
-            y += 64;
-
-            card.Controls.Add(new Label { Text = "Ngày tăng ca", Font = UiTheme.FontSmallBold, Location = new Point(20, y), AutoSize = true });
-            _dtpNgay = new DateTimePicker
-            {
-                Format = DateTimePickerFormat.Custom,
-                CustomFormat = "dd/MM/yyyy",
-                Location = new Point(20, y + 22),
-                Size = new Size(408, 29),
-                Font = UiTheme.FontBody,
-                Value = DateTime.Today
-            };
-            card.Controls.Add(_dtpNgay);
-            y += 64;
-
-            // Tu gio - Den gio
-            card.Controls.Add(new Label { Text = "Từ giờ (HH:mm)", Font = UiTheme.FontSmallBold, Location = new Point(20, y), AutoSize = true });
-            card.Controls.Add(new Label { Text = "Đến giờ (HH:mm)", Font = UiTheme.FontSmallBold, Location = new Point(232, y), AutoSize = true });
-
-            _txtTuGio = new TextBox { Location = new Point(20, y + 22), Size = new Size(196, 29), Font = UiTheme.FontBody, Text = "17:30" };
-            _txtDenGio = new TextBox { Location = new Point(232, y + 22), Size = new Size(196, 29), Font = UiTheme.FontBody, Text = "19:30" };
-            _txtTuGio.TextChanged += (_, _) => RecalculateHoursFromRange();
-            _txtDenGio.TextChanged += (_, _) => RecalculateHoursFromRange();
-
-            card.Controls.Add(_txtTuGio);
-            card.Controls.Add(_txtDenGio);
-            y += 64;
-
-            // So gio & He so
-            card.Controls.Add(new Label { Text = "Số giờ tăng ca", Font = UiTheme.FontSmallBold, Location = new Point(20, y), AutoSize = true });
-            card.Controls.Add(new Label { Text = "Hệ số (1.5 thường / 2.0 T7-CN / 3.0 Lễ)", Font = UiTheme.FontSmallBold, Location = new Point(190, y), AutoSize = true });
-
+            _cboNhanVien = Choices();
+            foreach (var emp in _employees) _cboNhanVien.Items.Add($"{emp.MaNV} — {emp.Ten}");
+            if (_cboNhanVien.Items.Count > 0) _cboNhanVien.SelectedIndex = 0;
+            _dtpNgay = Day(DateTime.Today);
+            _txtTuGio = Input(value: "17:30");
+            _txtDenGio = Input(value: "19:30");
             _numSoGio = new NumericUpDown
             {
-                Location = new Point(20, y + 22),
-                Size = new Size(154, 29),
-                Font = UiTheme.FontBody,
-                DecimalPlaces = 2,
-                Increment = 0.5m,
-                Minimum = 0.5m,
-                Maximum = 24m,
-                Value = 2.0m
+                Font = UiTheme.FontBody, DecimalPlaces = 2, Increment = 0.5m,
+                Minimum = 0.5m, Maximum = 24m, Value = 2m
             };
-
             _numHeSo = new NumericUpDown
             {
-                Location = new Point(190, y + 22),
-                Size = new Size(238, 29),
-                Font = UiTheme.FontBody,
-                DecimalPlaces = 2,
-                Increment = 0.25m,
-                Minimum = 1.0m,
-                Maximum = 5.0m,
-                Value = 1.5m
+                Font = UiTheme.FontBody, DecimalPlaces = 2, Increment = 0.25m,
+                Minimum = 1m, Maximum = 5m, Value = 1.5m
             };
-
-            card.Controls.Add(_numSoGio);
-            card.Controls.Add(_numHeSo);
-            y += 64;
-
-            card.Controls.Add(new Label { Text = "Ghi chú công việc tăng ca", Font = UiTheme.FontSmallBold, Location = new Point(20, y), AutoSize = true });
-            _txtGhiChu = new TextBox
-            {
-                Location = new Point(20, y + 22),
-                Size = new Size(408, 56),
-                Multiline = true,
-                Font = UiTheme.FontBody,
-                PlaceholderText = "Ví dụ: Triển khai gấp đơn hàng / Bảo trì hệ thống..."
-            };
-            card.Controls.Add(_txtGhiChu);
-            y += 92;
-
-            var btnHuy = new ModernButton
-            {
-                Text = "Hủy",
-                Location = new Point(20, y),
-                Size = new Size(130, 42),
-                BaseColor = UiTheme.SurfaceAlt,
-                HoverColor = UiTheme.Border,
-                ForeColor = UiTheme.TextPrimary,
-                BorderColor = UiTheme.Border
-            };
-            btnHuy.Click += (_, _) => Close();
-
-            _btnTao = new ModernButton
-            {
-                Text = "✓  Gán ca tăng ca",
-                Location = new Point(162, y),
-                Size = new Size(266, 42),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark
-            };
-            _btnTao.Click += BtnTao_Click;
-
-            card.Controls.Add(btnHuy);
-            card.Controls.Add(_btnTao);
-            body.Controls.Add(card);
-
-            Controls.Add(body);
-            Controls.Add(header);
-
-            AcceptButton = _btnTao;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+            _txtTuGio.TextChanged += (_, _) => RecalculateHoursFromRange();
+            _txtDenGio.TextChanged += (_, _) => RecalculateHoursFromRange();
+            _txtGhiChu = Notes("Nội dung công việc tăng ca");
+            _btnTao = Primary("Phân công tăng ca", "add", BtnTao_Click);
+            Dialog(this, "Phân công tăng ca", "Tiền tăng ca = số giờ × đơn giá giờ × hệ số lương.", _btnTao,
+            [
+                (Row(14, (Editor("Nhân viên", _cboNhanVien), -1), (Editor("Ngày tăng ca", _dtpNgay), 184)), 66),
+                (Row(14, (Editor("Bắt đầu (HH:mm)", _txtTuGio), -1), (Editor("Kết thúc (HH:mm)", _txtDenGio), -1)), 66),
+                (Row(14, (Editor("Số giờ tăng ca", _numSoGio), -1), (Editor("Hệ số lương", _numHeSo), -1)), 66),
+                (UitStyle.Label("Hệ số gợi ý     Ngày thường ×1,5    ·    Cuối tuần ×2    ·    Ngày lễ ×3", UiTheme.FontSmall, UitStyle.Muted), 20),
+                (Editor("Ghi chú", _txtGhiChu), 90)
+            ], width: 604);
         }
 
         private void RecalculateHoursFromRange()

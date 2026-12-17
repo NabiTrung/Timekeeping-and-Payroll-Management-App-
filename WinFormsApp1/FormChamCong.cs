@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
@@ -78,550 +79,372 @@ namespace QuanLyChamCong
         private void InitializeLayout()
         {
             SuspendLayout();
-            Text = $"Hệ thống Chấm công — {TenNV} ({MaNV})";
+            Text = $"Chấm công UIT | {TenNV} ({MaNV})";
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1140, 680);
-            MinimumSize = new Size(980, 600);
-            BackColor = UiTheme.Canvas;
+            ClientSize = new Size(1152, 688);
+            MinimumSize = new Size(848, 496);
+            BackColor = UitStyle.Canvas;
             Font = UiTheme.FontBody;
 
-            // Sidebar Navy
-            var sidebar = new Panel
+            var page = UitStyle.Page(this, 948, 524);
+            var sidebar = CreateSidebar();
+            var header = CreateHeader();
+            var summary = CreateSummary();
+            var actions = CreateActions();
+            var camera = CreateCamera();
+            actions.TabIndex = 0;
+            camera.TabIndex = 1;
+            sidebar.TabIndex = 2;
+            page.Controls.AddRange(new Control[] { sidebar, header, summary, actions, camera });
+
+            page.Layout += (_, _) =>
             {
-                Dock = DockStyle.Left,
-                Width = 248,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(18, 20, 18, 20)
+                int D(int n) => page.LogicalToDeviceUnits(n);
+                bool compact = page.Height < D(625) || page.Width < D(1050);
+                int side = D(compact ? 202 : 228);
+                int pad = D(compact ? 14 : 22);
+                int gap = D(compact ? 12 : 16);
+                int x = side + pad;
+                int w = page.Width - x - pad;
+                int h = D(compact ? 80 : 106);
+                int row = D(compact ? 74 : 94);
+                int top = pad + h + row + gap * 2;
+                int left = (w - gap) * 48 / 100;
+                int body = Math.Max(1, page.Height - top - pad);
+                sidebar.SetBounds(0, 0, side, page.Height);
+                header.SetBounds(x, pad, w, h);
+                summary.SetBounds(x, pad + h + gap, w, row);
+                actions.SetBounds(x, top, left, body);
+                camera.SetBounds(x + left + gap, top, w - gap - left, body);
             };
-
-            var logo = new BrandLogoPanel
-            {
-                Size = new Size(44, 44),
-                Location = new Point(18, 20)
-            };
-
-            var lblApp = new Label
-            {
-                Text = "CHẤM CÔNG",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(70, 22)
-            };
-
-            var lblAppSub = new Label
-            {
-                Text = "Client–Server Pro",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                AutoSize = true,
-                Location = new Point(72, 46)
-            };
-
-            var profileCard = new RoundedPanel
-            {
-                Location = new Point(18, 86),
-                Size = new Size(212, 134),
-                CardColor = UiTheme.NavyLight,
-                BorderColor = Color.FromArgb(51, 65, 85),
-                Padding = new Padding(12)
-            };
-
-            var lblTen = new Label
-            {
-                Text = TenNV,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-                Location = new Point(12, 12),
-                Size = new Size(188, 24),
-                AutoEllipsis = true
-            };
-
-            var lblMa = new Label
-            {
-                Text = $"Mã NV: {MaNV}",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Location = new Point(12, 38),
-                Size = new Size(188, 20)
-            };
-
-            var pillRole = new StatusPillLabel
-            {
-                Location = new Point(12, 66),
-                Size = new Size(110, 24)
-            };
-            if (string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase))
-                pillRole.SetState("Quản trị (Admin)", UiTheme.AmberSoft, UiTheme.AmberText);
-            else
-                pillRole.SetState("Nhân viên", UiTheme.InfoSoft, UiTheme.InfoText);
-
-            _lblSidebarSalary = new Label
-            {
-                Text = $"Lương CB: {UiTheme.FormatVnd(MucLuong)}",
-                ForeColor = Color.FromArgb(110, 231, 183),
-                Font = UiTheme.FontSmallBold,
-                Location = new Point(12, 100),
-                Size = new Size(188, 20)
-            };
-
-            profileCard.Controls.Add(_lblSidebarSalary);
-            profileCard.Controls.Add(pillRole);
-            profileCard.Controls.Add(lblMa);
-            profileCard.Controls.Add(lblTen);
-
-            bool isAdmin = string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase);
-
-            int navY = 236;
-            var btnNavToday = CreateNavButton("⏱   Chấm công hôm nay", navY, active: true);
-            navY += 46;
-
-            var btnNavHistory = CreateNavButton("💰   Phiếu lương & Lịch sử", navY, active: false);
-            btnNavHistory.Click += btnLichSu_Click;
-            navY += 46;
-
-            var btnNavLeave = CreateNavButton("📝   Xin nghỉ phép", navY, active: false);
-            btnNavLeave.Click += BtnNavLeave_Click;
-            navY += 46;
-
-            ModernButton btnNavCreateAcc;
-            if (isAdmin)
-            {
-                btnNavCreateAcc = CreateNavButton("➕   Tạo tài khoản NV", navY, active: false);
-                btnNavCreateAcc.Click += BtnNavCreateAcc_Click;
-            }
-            else
-            {
-                btnNavCreateAcc = CreateNavButton("🔒   Tạo tài khoản NV", navY, active: false);
-                btnNavCreateAcc.BaseColor = Color.FromArgb(24, 34, 52);
-                btnNavCreateAcc.HoverColor = Color.FromArgb(40, 52, 74);
-                btnNavCreateAcc.ForeColor = Color.FromArgb(148, 163, 184);
-                btnNavCreateAcc.Click += (_, _) =>
-                    MessageBox.Show(
-                        "Chỉ Admin mới có quyền tạo tài khoản nhân viên.",
-                        "Không có quyền truy cập",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-            }
-            navY += 46;
-
-            var btnNavPass = CreateNavButton("🔐   Đổi mật khẩu", navY, active: false);
-            btnNavPass.Click += BtnNavPass_Click;
-            navY += 46;
-
-            if (isAdmin)
-            {
-                var btnNavAdmin = CreateNavButton("⚙   Quản trị (Admin)", navY, active: false);
-                btnNavAdmin.BaseColor = Color.FromArgb(49, 46, 129);
-                btnNavAdmin.HoverColor = Color.FromArgb(67, 56, 202);
-                btnNavAdmin.Click += BtnNavAdmin_Click;
-                sidebar.Controls.Add(btnNavAdmin);
-            }
-
-            var logoutWrap = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 46,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(0, 4, 0, 0)
-            };
-
-            var btnDangXuat = new ModernButton
-            {
-                Text = "Đăng xuất",
-                Dock = DockStyle.Fill,
-                BaseColor = Color.FromArgb(51, 65, 85),
-                HoverColor = UiTheme.RoseDark,
-                ForeColor = Color.White
-            };
-            btnDangXuat.Click += btnDangXuat_Click;
-            logoutWrap.Controls.Add(btnDangXuat);
-
-            sidebar.Controls.Add(logoutWrap);
-            sidebar.Controls.Add(btnNavPass);
-            sidebar.Controls.Add(btnNavCreateAcc);
-            sidebar.Controls.Add(btnNavLeave);
-            sidebar.Controls.Add(btnNavHistory);
-            sidebar.Controls.Add(btnNavToday);
-            sidebar.Controls.Add(profileCard);
-            sidebar.Controls.Add(lblAppSub);
-            sidebar.Controls.Add(lblApp);
-            sidebar.Controls.Add(logo);
-
-            // Main Dashboard Area
-            var main = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(22, 18, 22, 20),
-                BackColor = UiTheme.Canvas
-            };
-
-            // Top Hero Banner
-            var hero = new RoundedPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 104,
-                Padding = new Padding(22, 14, 22, 14)
-            };
-
-            var heroTable = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            heroTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68F));
-            heroTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32F));
-            heroTable.RowStyles.Add(new RowStyle(SizeType.Percent, 55F));
-            heroTable.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
-
-            _lblGreeting = new Label
-            {
-                Text = $"Xin chào, {TenNV}!",
-                Font = new Font("Segoe UI", 16F, FontStyle.Bold),
-                ForeColor = UiTheme.TextPrimary,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.BottomLeft
-            };
-
-            _lblDateVi = new Label
-            {
-                Text = FormatVietnameseDate(DateTime.Now),
-                Font = UiTheme.FontBody,
-                ForeColor = UiTheme.TextSecondary,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.TopLeft
-            };
-
-            _lblClock = new Label
-            {
-                Text = DateTime.Now.ToString("HH:mm:ss"),
-                Font = new Font("Segoe UI", 22F, FontStyle.Bold),
-                ForeColor = UiTheme.Primary,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleRight
-            };
-
-            var pillWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(36, 3, 0, 3) };
-            _pillToday = new StatusPillLabel { Dock = DockStyle.Fill };
-            _pillToday.SetState("Chưa chấm công hôm nay", UiTheme.SurfaceAlt, UiTheme.TextSecondary);
-            pillWrap.Controls.Add(_pillToday);
-
-            heroTable.Controls.Add(_lblGreeting, 0, 0);
-            heroTable.Controls.Add(_lblClock, 1, 0);
-            heroTable.Controls.Add(_lblDateVi, 0, 1);
-            heroTable.Controls.Add(pillWrap, 1, 1);
-            hero.Controls.Add(heroTable);
-
-            var spacer = new Panel { Dock = DockStyle.Top, Height = 16, BackColor = UiTheme.Canvas };
-
-            // 2-Column Content Split
-            var split = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            // Left Card: Attendance Actions & KPI
-            var leftCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 14, 0),
-                Padding = new Padding(22)
-            };
-
-            var lblActionTitle = new Label
-            {
-                Text = "THAO TÁC CHẤM CÔNG",
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary,
-                Dock = DockStyle.Top,
-                Height = 28
-            };
-
-            var actionGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 5,
-                Padding = new Padding(0, 6, 0, 0),
-                BackColor = Color.Transparent
-            };
-            actionGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            actionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            actionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
-            actionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
-            actionGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
-            actionGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var lblCa = new Label
-            {
-                Text = "Chọn ca làm việc:",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextSecondary,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.BottomLeft
-            };
-
-            _cboCaLam = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 10.5F),
-                Dock = DockStyle.Top,
-                Margin = new Padding(0, 4, 0, 4)
-            };
-            _cboCaLam.Items.Add(new ShiftDto { MaCa = "HC", TenCa = "Ca hành chính", GioBatDau = "08:00", GioKetThuc = "17:00", SoGioChuan = 8m });
-            _cboCaLam.SelectedIndex = 0;
-
-            _btnCheckIn = new ModernButton
-            {
-                Text = "✓   CHẤM CÔNG VÀO (CHECK-IN)",
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 0, 6),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark,
-                Font = new Font("Segoe UI", 11.5F, FontStyle.Bold)
-            };
-            _btnCheckIn.Click += btnCheckIn_Click;
-
-            _btnCheckOut = new ModernButton
-            {
-                Text = "→   CHẤM CÔNG RA (CHECK-OUT)",
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 0, 8),
-                BaseColor = UiTheme.Rose,
-                HoverColor = UiTheme.RoseDark,
-                Font = new Font("Segoe UI", 11.5F, FontStyle.Bold)
-            };
-            _btnCheckOut.Click += btnCheckOut_Click;
-
-            var kpi2x2 = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 6, 0, 0),
-                ColumnCount = 2,
-                RowCount = 2
-            };
-            kpi2x2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            kpi2x2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            kpi2x2.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-            kpi2x2.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-
-            (int cycThang, int cycNam) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
-            _lblKpiIn = AddMiniTile(kpi2x2, 0, 0, "Giờ vào hôm nay", "--:--:--", UiTheme.Emerald);
-            _lblKpiOut = AddMiniTile(kpi2x2, 1, 0, "Giờ ra hôm nay", "--:--:--", UiTheme.Rose);
-            _lblKpiStatus = AddMiniTile(kpi2x2, 0, 1, "Trạng thái hôm nay", "Chưa Check-In", UiTheme.Primary);
-            _lblKpiSalary = AddMiniTile(kpi2x2, 1, 1, $"Thu nhập kỳ {cycThang:00}/{cycNam} (26→25)", "Đang tính...", UiTheme.Violet);
-
-            actionGrid.Controls.Add(lblCa, 0, 0);
-            actionGrid.Controls.Add(_cboCaLam, 0, 1);
-            actionGrid.Controls.Add(_btnCheckIn, 0, 2);
-            actionGrid.Controls.Add(_btnCheckOut, 0, 3);
-            actionGrid.Controls.Add(kpi2x2, 0, 4);
-
-            leftCard.Controls.Add(actionGrid);
-            leftCard.Controls.Add(lblActionTitle);
-
-            // Right Card: Camera Verification
-            var rightCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(22)
-            };
-
-            var lblCamTitle = new Label
-            {
-                Text = "XÁC THỰC CAMERA CHECK-IN",
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary,
-                Dock = DockStyle.Top,
-                Height = 28
-            };
-
-            var camTopBar = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 46,
-                ColumnCount = 3,
-                RowCount = 1,
-                Padding = new Padding(0, 6, 0, 4)
-            };
-            camTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            camTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112F));
-            camTopBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96F));
-            camTopBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            _cboCamera = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 8, 0),
-                Font = UiTheme.FontSmall
-            };
-            _cboCamera.SelectedIndexChanged += cboCamera_SelectedIndexChanged;
-
-            _btnBatTatCamera = new ModernButton
-            {
-                Text = "Bật Camera",
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 1, 8, 1),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark,
-                Font = UiTheme.FontSmallBold
-            };
-            _btnBatTatCamera.Click += btnBatTatCamera_Click;
-
-            _btnChonAnh = new ModernButton
-            {
-                Text = "Chọn ảnh",
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 1, 0, 1),
-                BaseColor = UiTheme.SurfaceAlt,
-                HoverColor = UiTheme.Border,
-                ForeColor = UiTheme.TextPrimary,
-                BorderColor = UiTheme.Border,
-                Font = UiTheme.FontSmallBold
-            };
-            _btnChonAnh.Click += BtnChonAnh_Click;
-
-            camTopBar.Controls.Add(_cboCamera, 0, 0);
-            camTopBar.Controls.Add(_btnBatTatCamera, 1, 0);
-            camTopBar.Controls.Add(_btnChonAnh, 2, 0);
-
-            _lblCameraStatus = new Label
-            {
-                Text = "Camera: Đang quét thiết bị...",
-                Dock = DockStyle.Bottom,
-                Height = 38,
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-
-            var picHost = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(0, 8, 0, 8)
-            };
-
-            _picCamera = new PictureBox
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(15, 23, 42),
-                BorderStyle = BorderStyle.FixedSingle,
-                SizeMode = PictureBoxSizeMode.Zoom
-            };
-            _picCamera.Paint += PicCamera_PaintPlaceholder;
-
-            picHost.Controls.Add(_picCamera);
-
-            rightCard.Controls.Add(picHost);
-            rightCard.Controls.Add(_lblCameraStatus);
-            rightCard.Controls.Add(camTopBar);
-            rightCard.Controls.Add(lblCamTitle);
-
-            split.Controls.Add(leftCard, 0, 0);
-            split.Controls.Add(rightCard, 1, 0);
-
-            main.Controls.Add(split);
-            main.Controls.Add(spacer);
-            main.Controls.Add(hero);
-
-            Controls.Add(main);
-            Controls.Add(sidebar);
 
             _clockTimer.Tick += (_, _) =>
             {
-                if (!IsDisposed)
-                    _lblClock.Text = DateTime.Now.ToString("HH:mm:ss");
+                if (IsDisposed) return;
+                DateTime now = DateTime.Now;
+                _lblClock.Text = now.ToString("HH:mm:ss");
+                _lblDateVi.Text = FormatVietnameseDate(now);
             };
             _clockTimer.Start();
-
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+            UitStyle.FinishLayout(this);
         }
 
-        private static ModernButton CreateNavButton(string text, int y, bool active)
+        private Panel CreateSidebar()
         {
-            return new ModernButton
+            var panel = new Panel { BackColor = Color.White };
+            var logo = UitStyle.Logo();
+            var rule = new Panel { BackColor = UitStyle.Line };
+            bool admin = string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase);
+            var links = new List<ModernButton>();
+            void Link(string text, string icon, EventHandler? onClick)
             {
-                Text = text,
-                Location = new Point(18, y),
-                Size = new Size(212, 40),
-                BaseColor = active ? UiTheme.Primary : UiTheme.NavyLight,
-                HoverColor = active ? UiTheme.PrimaryDark : Color.FromArgb(51, 65, 85),
-                ForeColor = Color.White,
-                Font = UiTheme.FontSmallBold
+                bool current = onClick == null;
+                var button = UitStyle.Button(text, icon, current ? UitStyle.Blue : Color.White,
+                    current ? UitStyle.Blue : UitStyle.Canvas, current ? Color.White : UitStyle.Muted);
+                button.TextAlign = ContentAlignment.MiddleLeft;
+                button.Font = current ? UiTheme.FontBodyBold : UiTheme.FontBody;
+                button.TabIndex = links.Count;
+                button.TabStop = !current;
+                if (onClick != null)
+                    button.Click += onClick;
+                else
+                    button.Cursor = Cursors.Default;
+                links.Add(button);
+                panel.Controls.Add(button);
+            }
+
+            Link("Chấm công", "clock", null);
+            Link("Lương và lịch sử", "history", btnLichSu_Click);
+            Link("Xin nghỉ phép", "leave", BtnNavLeave_Click);
+            if (admin)
+                Link("Tạo tài khoản", "create", BtnNavCreateAcc_Click);
+            else
+                Link("Tạo tài khoản", "locked", (_, _) => MessageBox.Show(
+                    "Chỉ Admin mới có quyền tạo tài khoản nhân viên.", "Không có quyền truy cập",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning));
+            Link("Đổi mật khẩu", "password", BtnNavPass_Click);
+            if (admin)
+                Link("Quản trị", "admin", BtnNavAdmin_Click);
+
+            var split = new Panel { BackColor = UitStyle.Line };
+            var avatar = new PictureBox
+            {
+                Image = UitStyle.Art("person"), SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.White, TabStop = false
             };
+            var name = UitStyle.Label(TenNV, UiTheme.FontBodyBold, UitStyle.Ink);
+            string role = admin ? "Quản trị viên" : "Nhân viên";
+            var id = UitStyle.Label($"{MaNV}  ·  {role}", UiTheme.FontSmall, UitStyle.Muted);
+            _lblSidebarSalary = UitStyle.Label($"Lương CB: {UiTheme.FormatVnd(MucLuong)}", UiTheme.FontSmall, UitStyle.Muted);
+
+            var logout = UitStyle.Button("Đăng xuất", "logout", Color.FromArgb(255, 244, 242),
+                Color.FromArgb(255, 229, 223), Color.FromArgb(162, 46, 40));
+            logout.TabIndex = links.Count;
+            logout.Click += btnDangXuat_Click;
+            panel.Controls.AddRange(new Control[] { logo, rule, split, avatar, name, id, _lblSidebarSalary, logout });
+            panel.Layout += (_, _) =>
+            {
+                int D(int n) => panel.LogicalToDeviceUnits(n);
+                bool compact = panel.Height < D(620);
+                int x = D(14);
+                int w = panel.Width - x * 2;
+                int y = D(compact ? 94 : 136);
+                logo.SetBounds(x, D(compact ? 6 : 10), w, y - D(compact ? 12 : 20));
+                rule.SetBounds(x, y, w, D(1));
+                y += D(compact ? 10 : 16);
+                int step = D(compact ? 39 : 48);
+                foreach (var b in links)
+                {
+                    b.SetBounds(x, y, w, step - D(5));
+                    y += step;
+                }
+
+                int profile = panel.Height - D(compact ? 156 : 178);
+                split.SetBounds(x, profile, w, D(1));
+                int top = profile + D(compact ? 12 : 18);
+                avatar.SetBounds(x, top + D(3), D(36), D(36));
+                name.SetBounds(x + D(44), top, w - D(44), D(22));
+                id.SetBounds(x + D(44), top + D(22), w - D(44), D(20));
+                _lblSidebarSalary.SetBounds(x, top + D(48), w, D(22));
+                logout.SetBounds(x, panel.Height - D(compact ? 54 : 64), w, D(41));
+            };
+            return panel;
         }
 
-        private static Label AddMiniTile(TableLayoutPanel grid, int col, int row, string title, string initialVal, Color accent)
+        private Panel CreateHeader()
         {
-            var tile = new RoundedPanel
+            var banner = new RoundedPanel { CornerRadius = 16, BorderThickness = 0 };
+            Image background = UitStyle.Art("banner");
+            banner.Paint += (_, e) =>
             {
-                Dock = DockStyle.Fill,
-                CardColor = UiTheme.SurfaceAlt,
-                AccentColor = accent,
-                Padding = new Padding(14, 10, 10, 8),
-                Margin = new Padding(col == 0 ? 0 : 6, row == 0 ? 0 : 6, col == 0 ? 6 : 0, row == 0 ? 6 : 0)
+                if (banner.Width < 2 || banner.Height < 2) return;
+                using var path = RoundedPanel.CreateRoundedPath(banner.ClientRectangle, banner.LogicalToDeviceUnits(16));
+                var saved = e.Graphics.Save();
+                e.Graphics.SetClip(path, CombineMode.Intersect);
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                e.Graphics.DrawImage(background, banner.ClientRectangle);
+                e.Graphics.Restore(saved);
             };
-
-            var inner = new TableLayoutPanel
+            _lblGreeting = UitStyle.Label($"Xin chào, {TenNV}!", new Font("Segoe UI", 17f, FontStyle.Bold), Color.White);
+            _lblDateVi = UitStyle.Label(FormatVietnameseDate(DateTime.Now), UiTheme.FontBody, Color.FromArgb(221, 238, 255));
+            _lblClock = UitStyle.Label(DateTime.Now.ToString("HH:mm:ss"), UiTheme.FontHero, Color.White, ContentAlignment.MiddleRight);
+            var dateIcon = new PictureBox { Image = UitStyle.Art("calendar"), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent };
+            var timeIcon = new PictureBox { Image = UitStyle.Art("time"), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent };
+            banner.Controls.AddRange(new Control[] { _lblGreeting, _lblDateVi, _lblClock, dateIcon, timeIcon });
+            banner.Layout += (_, _) =>
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
+                int D(int n) => banner.LogicalToDeviceUnits(n);
+                int x = D(24);
+                int mid = banner.Height / 2;
+                int w = banner.Width - D(239);
+                _lblGreeting.SetBounds(x, mid - D(34), w, D(38));
+                dateIcon.SetBounds(x + D(2), mid + D(12), D(17), D(17));
+                _lblDateVi.SetBounds(x + D(26), mid + D(6), w - D(26), D(28));
+                _lblClock.SetBounds(banner.Width - x - D(138), mid - D(26), D(138), D(52));
+                timeIcon.SetBounds(banner.Width - x - D(165), mid - D(12), D(24), D(24));
             };
-            inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            return banner;
+        }
 
-            var lblTitle = new Label
+        private static RoundedPanel Card() => new()
+        {
+            BorderColor = UitStyle.Line, CornerRadius = 15, CardColor = Color.White
+        };
+
+        private Panel CreateSummary()
+        {
+            var card = Card();
+            var items = new List<Panel>();
+            Label Metric(string title, string initial, string icon)
             {
-                Text = title,
-                Dock = DockStyle.Fill,
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                UseMnemonic = false
-            };
+                var slot = new Panel { BackColor = Color.White };
+                var symbol = new PictureBox
+                {
+                    Image = UitStyle.Art(icon), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White
+                };
+                var label = UitStyle.Label(title, UiTheme.FontSmall, UitStyle.Muted);
+                var value = UitStyle.Label(initial, UitStyle.Value, UitStyle.Ink);
+                slot.Controls.AddRange(new Control[] { symbol, label, value });
+                slot.Layout += (_, _) =>
+                {
+                    int D(int n) => slot.LogicalToDeviceUnits(n);
+                    int mid = slot.Height / 2;
+                    bool compact = slot.Width < D(180);
+                    int x = D(compact ? 48 : 58);
+                    int size = D(compact ? 30 : 36);
+                    symbol.SetBounds(D(compact ? 9 : 12), mid - size / 2, size, size);
+                    int w = slot.Width - x - D(5);
+                    label.SetBounds(x, mid - D(26), w, D(21));
+                    value.SetBounds(x, mid - D(4), w, D(31));
+                    value.Font = w < D(140) && icon == "status" ? UiTheme.FontBodyBold : UitStyle.Value;
+                };
+                items.Add(slot);
+                card.Controls.Add(slot);
+                return value;
+            }
 
-            var lblVal = new Label
+            (int month, int year) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
+            _lblKpiIn = Metric("Giờ vào", "--:--:--", "timein");
+            _lblKpiOut = Metric("Giờ ra", "--:--:--", "timeout");
+            _lblKpiStatus = Metric("Trạng thái", "Chưa vào ca", "status");
+            _lblKpiSalary = Metric($"Thực lĩnh {month:00}/{year}", "Đang tính…", "wallet");
+            _lblKpiSalary.AccessibleDescription = "Kỳ lương từ ngày 26 tháng trước đến ngày 25 tháng này.";
+            card.Layout += (_, _) =>
             {
-                Text = initialVal,
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 12.5F, FontStyle.Bold),
-                ForeColor = UiTheme.TextPrimary,
-                TextAlign = ContentAlignment.MiddleLeft
+                int inset = card.LogicalToDeviceUnits(6);
+                int[] edges = { 0, 22, 44, 71, 100 };
+                for (int i = 0; i < items.Count; i++)
+                {
+                    int start = (card.Width - 2 * inset) * edges[i] / 100;
+                    int end = (card.Width - 2 * inset) * edges[i + 1] / 100;
+                    items[i].SetBounds(inset + start + 1, inset, end - start - 2, card.Height - 2 * inset);
+                }
             };
+            card.Paint += (_, e) =>
+            {
+                using var pen = new Pen(UitStyle.Line);
+                for (int i = 1; i < items.Count; i++)
+                    e.Graphics.DrawLine(pen, items[i].Left - 1, card.Height / 4, items[i].Left - 1, card.Height * 3 / 4);
+            };
+            return card;
+        }
 
-            inner.Controls.Add(lblTitle, 0, 0);
-            inner.Controls.Add(lblVal, 0, 1);
-            tile.Controls.Add(inner);
-            grid.Controls.Add(tile, col, row);
-            return lblVal;
+        private Panel CreateActions()
+        {
+            var card = Card();
+            var title = UitStyle.Label("Chấm công", UitStyle.Heading, UitStyle.Ink);
+            _pillToday = new StatusPillLabel();
+            _pillToday.SetState("Chưa vào ca", UitStyle.Canvas, UitStyle.Muted);
+            var divider = new Panel { BackColor = UitStyle.Line };
+            var label = UitStyle.Label("Ca làm việc", UiTheme.FontBodyBold, UitStyle.Ink);
+            _cboCaLam = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                Font = UitStyle.Input, AccessibleName = label.Text
+            };
+            _cboCaLam.Items.Add(new ShiftDto
+            {
+                MaCa = "HC", TenCa = "Ca hành chính", GioBatDau = "08:00", GioKetThuc = "17:00", SoGioChuan = 8m
+            });
+            _cboCaLam.SelectedIndex = 0;
+            var shift = UitStyle.Field(_cboCaLam);
+            shift.TabIndex = 0;
+            _btnCheckIn = UitStyle.Button("Chấm công vào", "in", UitStyle.Blue, UitStyle.DeepBlue, Color.White);
+            _btnCheckIn.Font = UitStyle.Action;
+            _btnCheckIn.TabIndex = 1;
+            _btnCheckIn.Click += btnCheckIn_Click;
+            _btnCheckOut = UitStyle.Button("Chấm công ra", "out", Color.FromArgb(255, 242, 231),
+                Color.FromArgb(255, 228, 206), Color.FromArgb(167, 61, 5));
+            _btnCheckOut.BorderColor = Color.FromArgb(255, 204, 163);
+            _btnCheckOut.Font = UitStyle.Action;
+            _btnCheckOut.TabIndex = 2;
+            _btnCheckOut.Click += btnCheckOut_Click;
+
+            card.Controls.AddRange(new Control[] { title, _pillToday, divider, label, shift, _btnCheckIn, _btnCheckOut });
+            card.Layout += (_, _) =>
+            {
+                int D(int n) => card.LogicalToDeviceUnits(n);
+                bool small = card.Height < D(370);
+                int pad = D(small ? 18 : 24);
+                int w = card.Width - pad * 2;
+                int pillWidth = D(136);
+                title.SetBounds(pad, pad - D(2), w - pillWidth, D(34));
+                _pillToday.SetBounds(card.Width - pad - pillWidth, pad + D(1), pillWidth, D(29));
+                divider.SetBounds(pad, pad + D(small ? 45 : 54), w, D(1));
+
+                int body = Math.Min(D(428), card.Height);
+                int start = (card.Height - body) / 2;
+                int fieldTop = start + body * 34 / 100;
+                label.SetBounds(pad, fieldTop - D(30), w, D(25));
+                shift.SetBounds(pad, fieldTop, w, D(small ? 40 : 48));
+                int buttonHeight = Math.Min(D(62), body * 16 / 100);
+                int bottom = start + body - pad;
+                _btnCheckIn.SetBounds(pad, bottom - buttonHeight * 2 - D(small ? 12 : 16), w, buttonHeight);
+                _btnCheckOut.SetBounds(pad, bottom - buttonHeight, w, buttonHeight);
+            };
+            return card;
+        }
+
+        private Panel CreateCamera()
+        {
+            var card = Card();
+            var title = UitStyle.Label("Ảnh xác thực", UitStyle.Heading, UitStyle.Ink);
+            _cboCamera = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                Font = UiTheme.FontSmall, AccessibleName = "Chọn camera"
+            };
+            var devices = UitStyle.Field(_cboCamera);
+            devices.Visible = false;
+            _cboCamera.SelectedIndexChanged += (_, _) => devices.Visible = _cboCamera.SelectedIndex >= 0;
+            _cboCamera.SelectedIndexChanged += cboCamera_SelectedIndexChanged;
+            devices.TabIndex = 0;
+            _btnBatTatCamera = UitStyle.Button("Bật camera", "camera", UitStyle.LightBlue, UitStyle.LightHover, UitStyle.DeepBlue);
+            _btnBatTatCamera.TabIndex = 1;
+            _btnBatTatCamera.Click += btnBatTatCamera_Click;
+            _btnChonAnh = UitStyle.Button("Chọn ảnh", "image", Color.White, UitStyle.Canvas, UitStyle.Ink);
+            _btnChonAnh.BorderColor = UitStyle.InputLine;
+            _btnChonAnh.TabIndex = 2;
+            _btnChonAnh.Click += BtnChonAnh_Click;
+            _lblCameraStatus = UitStyle.Label("Đang tìm camera…", UiTheme.FontSmall, UitStyle.Muted, ContentAlignment.MiddleCenter);
+
+            _picCamera = new PictureBox
+            {
+                SizeMode = PictureBoxSizeMode.Zoom, BackColor = UitStyle.Canvas,
+                AccessibleName = "Xem trước ảnh chấm công", TabStop = false
+            };
+            _picCamera.Paint += PicCamera_PaintPlaceholder;
+            card.Controls.AddRange(new Control[] { title, devices, _picCamera, _lblCameraStatus, _btnBatTatCamera, _btnChonAnh });
+            card.Layout += (_, _) =>
+            {
+                int D(int n) => card.LogicalToDeviceUnits(n);
+                bool small = card.Height < D(370);
+                int pad = D(small ? 18 : 24);
+                int w = card.Width - pad * 2;
+                int picker = Math.Max(1, Math.Min(D(218), w - D(150)));
+                title.SetBounds(pad, pad - D(2), w - picker, D(36));
+                devices.SetBounds(pad + w - picker, pad - D(3), picker, D(38));
+                _cboCamera.DropDownWidth = Math.Max(picker, D(222));
+                int top = pad + D(small ? 48 : 54);
+                int buttonHeight = D(small ? 40 : 46);
+                int y = card.Height - pad - buttonHeight;
+                int gap = D(12);
+                int half = (w - gap) / 2;
+                int statusHeight = D(small ? 42 : 48);
+                _picCamera.SetBounds(pad, top, w, Math.Max(1, y - statusHeight - top));
+                _lblCameraStatus.SetBounds(pad, y - statusHeight, w, statusHeight);
+                _btnBatTatCamera.SetBounds(pad, y, half, buttonHeight);
+                _btnChonAnh.SetBounds(pad + half + gap, y, w - half - gap, buttonHeight);
+            };
+            return card;
         }
 
         private void PicCamera_PaintPlaceholder(object? sender, PaintEventArgs e)
         {
-            if (_picCamera.Image != null)
-                return;
-
-            TextRenderer.DrawText(
-                e.Graphics,
-                "Khung xem trước Camera\n(Bật Webcam hoặc nhấn 'Chọn ảnh' để đính kèm ảnh Check-In)",
-                UiTheme.FontSmall,
-                _picCamera.ClientRectangle,
-                Color.FromArgb(148, 163, 184),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (_picCamera.Image != null) return;
+            int D(int n) => _picCamera.LogicalToDeviceUnits(n);
+            int w = _picCamera.ClientSize.Width, h = _picCamera.ClientSize.Height;
+            if (w < D(80) || h < D(76)) return;
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            using var pen = new Pen(Color.FromArgb(156, 187, 224), D(2))
+            {
+                StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round
+            };
+            int offset = D(15), edge = D(18);
+            foreach (int dx in new[] { 1, -1 })
+            foreach (int dy in new[] { 1, -1 })
+            {
+                int x = dx == 1 ? offset : w - offset;
+                int y = dy == 1 ? offset : h - offset;
+                g.DrawLines(pen, new[] { new Point(x + edge * dx, y), new Point(x, y), new Point(x, y + edge * dy) });
+            }
+            int size = D(42);
+            g.DrawImage(UitStyle.Art("empty"), (w - size) / 2, h / 2 - D(36), size, size);
+            TextRenderer.DrawText(g, "Xem trước ảnh chấm công", UiTheme.FontBody,
+                new Rectangle(0, h / 2 + D(12), w, D(24)), UitStyle.Muted,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
 
         private static string FormatVietnameseDate(DateTime dt)
@@ -634,7 +457,6 @@ namespace QuanLyChamCong
 
         private async void FormChamCong_Load(object? sender, EventArgs e)
         {
-            UiTheme.ApplyDpiPolish(this);
             _cameraHelper.OnError += CameraHelper_OnError;
 
             if (!string.IsNullOrWhiteSpace(SessionToken))
@@ -646,7 +468,7 @@ namespace QuanLyChamCong
             }
             else
             {
-                _lblCameraStatus.Text = "Camera: Chế độ xem thử giao diện.";
+                _lblCameraStatus.Text = "Chế độ xem trước giao diện.";
             }
         }
 
@@ -700,21 +522,23 @@ namespace QuanLyChamCong
             {
                 _lblKpiIn.Text = "--:--:--";
                 _lblKpiOut.Text = "--:--:--";
-                _lblKpiStatus.Text = "Chưa Check-In";
-                _pillToday.SetState("Chưa chấm công hôm nay", UiTheme.SurfaceAlt, UiTheme.TextSecondary);
+                _lblKpiStatus.Text = "Chưa vào ca";
+                _pillToday.SetState("Chưa vào ca", UitStyle.Canvas, UitStyle.Muted);
                 return;
             }
 
             _lblKpiIn.Text = string.IsNullOrWhiteSpace(status.GioVao) ? "--:--:--" : status.GioVao;
-            _lblKpiOut.Text = string.IsNullOrWhiteSpace(status.GioRa) ? "Chưa Check-Out" : status.GioRa;
-            _lblKpiStatus.Text = UiTheme.FormatStatusVietnamese(status.TrangThai);
+            _lblKpiOut.Text = string.IsNullOrWhiteSpace(status.GioRa) ? "--:--:--" : status.GioRa;
+            _lblKpiStatus.Text = status.TrangThai == "DiMuonVeSom"
+                ? "Đi muộn, về sớm"
+                : UiTheme.FormatStatusVietnamese(status.TrangThai);
 
-            if (status.TrangThai == "DiMuon")
-                _pillToday.SetState("● Đi muộn hôm nay", UiTheme.AmberSoft, UiTheme.AmberText);
-            else if (status.DaCheckOut)
-                _pillToday.SetState("✓ Đã hoàn tất hôm nay", UiTheme.EmeraldSoft, UiTheme.EmeraldText);
+            if (status.DaCheckOut)
+                _pillToday.SetState("Đã kết thúc ca", UiTheme.EmeraldSoft, UiTheme.EmeraldText);
+            else if (status.TrangThai == "DiMuon")
+                _pillToday.SetState("Đã vào ca muộn", UiTheme.AmberSoft, UiTheme.AmberText);
             else
-                _pillToday.SetState("● Đang làm việc (Đúng giờ)", UiTheme.InfoSoft, UiTheme.InfoText);
+                _pillToday.SetState("Đang làm việc", UiTheme.InfoSoft, UiTheme.InfoText);
         }
 
         private async Task KhoiTaoCameraAsync()
@@ -722,7 +546,7 @@ namespace QuanLyChamCong
             _isInitializingCameras = true;
             _cboCamera.Enabled = false;
             _btnBatTatCamera.Enabled = false;
-            _lblCameraStatus.Text = "Camera: Đang quét thiết bị...";
+            _lblCameraStatus.Text = "Đang tìm camera…";
 
             try
             {
@@ -736,7 +560,7 @@ namespace QuanLyChamCong
 
                 if (_cboCamera.Items.Count == 0)
                 {
-                    _lblCameraStatus.Text = "Không tìm thấy webcam. Có thể dùng 'Chọn ảnh' hoặc Check-In không ảnh.";
+                    _lblCameraStatus.Text = "Không tìm thấy camera. Bạn vẫn có thể chọn ảnh.";
                     _btnBatTatCamera.Text = "Quét lại";
                     _btnBatTatCamera.Enabled = true;
                     return;
@@ -767,20 +591,20 @@ namespace QuanLyChamCong
             if (_cboCamera.SelectedItem is not CameraDeviceInfo selectedCamera)
             {
                 _lblCameraStatus.Text = "Camera: Chưa chọn thiết bị.";
-                _btnBatTatCamera.Text = "Bật Camera";
+                _btnBatTatCamera.Text = "Bật camera";
                 return false;
             }
 
             if (_cameraHelper.Start(selectedCamera.Index, _picCamera, out string errorMessage))
             {
                 _selectedPhotoFilePath = null;
-                _lblCameraStatus.Text = $"Camera: Đang bật ({selectedCamera.Name})";
-                _btnBatTatCamera.Text = "Tắt Camera";
+                _lblCameraStatus.Text = $"Đang dùng {selectedCamera.Name}";
+                _btnBatTatCamera.Text = "Tắt camera";
                 return true;
             }
 
             _lblCameraStatus.Text = "Camera: Không thể kết nối. " + errorMessage;
-            _btnBatTatCamera.Text = "Bật Camera";
+            _btnBatTatCamera.Text = "Bật camera";
             return false;
         }
 
@@ -795,7 +619,7 @@ namespace QuanLyChamCong
                 {
                     if (IsDisposed) return;
                     _lblCameraStatus.Text = "Camera: Đã dừng (" + errorMessage + ")";
-                    _btnBatTatCamera.Text = "Bật Camera";
+                    _btnBatTatCamera.Text = "Bật camera";
                 }));
             }
             catch { }
@@ -818,8 +642,8 @@ namespace QuanLyChamCong
             if (_cameraHelper.IsRunning)
             {
                 _cameraHelper.Stop();
-                _lblCameraStatus.Text = "Camera: Đã tắt.";
-                _btnBatTatCamera.Text = "Bật Camera";
+                _lblCameraStatus.Text = "Đã tắt camera.";
+                _btnBatTatCamera.Text = "Bật camera";
             }
             else
             {
@@ -841,7 +665,7 @@ namespace QuanLyChamCong
             try
             {
                 _cameraHelper.Stop();
-                _btnBatTatCamera.Text = _cboCamera.Items.Count == 0 ? "Quét lại" : "Bật Camera";
+                _btnBatTatCamera.Text = _cboCamera.Items.Count == 0 ? "Quét lại" : "Bật camera";
 
                 using var fs = new FileStream(dlg.FileName, FileMode.Open, FileAccess.Read);
                 using var tempImg = Image.FromStream(fs);
@@ -1084,8 +908,9 @@ namespace QuanLyChamCong
                 TenCa = "Ca hành chính",
                 TrangThai = "DungGio"
             });
-            _lblKpiSalary.Text = "1,950,000 đ";
-            _lblCameraStatus.Text = "Camera: Không tìm thấy webcam. Sẵn sàng chọn ảnh hoặc Check-In.";
+            _lblKpiSalary.Text = UiTheme.FormatVnd(1_950_000m);
+            _btnBatTatCamera.Text = "Quét lại";
+            _lblCameraStatus.Text = "Không tìm thấy camera. Bạn vẫn có thể chọn ảnh.";
         }
     }
 }

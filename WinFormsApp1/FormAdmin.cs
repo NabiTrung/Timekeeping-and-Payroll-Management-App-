@@ -13,6 +13,7 @@ using LiveChartsCore.SkiaSharpView.WinForms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 using SkiaSharp;
 
 namespace QuanLyChamCong
@@ -86,557 +87,172 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = $"Quản trị hệ thống (Admin) — {_adminTen}";
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1260, 740);
-            MinimumSize = new Size(1060, 640);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
-
-            var header = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 78,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(20, 10, 20, 10)
-            };
-
-            var headerGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 106F));
-            headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var titleStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "BẢNG ĐIỀU KHIỂN QUẢN TRỊ VIÊN (ADMIN)",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            }, 0, 0);
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "Nhân sự & Lương  •  Duyệt đơn nghỉ phép  •  Duyệt quên mật khẩu  •  Tăng ca (OT)  •  Sửa công & Audit Log  •  Chốt lương kỳ 26→25",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            }, 0, 1);
-
-            var closeWrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(8, 6, 0, 6) };
-            var btnClose = new ModernButton
-            {
-                Text = "Đóng",
-                Dock = DockStyle.Fill,
-                BaseColor = Color.FromArgb(51, 65, 85),
-                HoverColor = UiTheme.RoseDark
-            };
-            btnClose.Click += (_, _) => Close();
-            closeWrap.Controls.Add(btnClose);
-
-            headerGrid.Controls.Add(titleStack, 0, 0);
-            headerGrid.Controls.Add(closeWrap, 1, 0);
-            header.Controls.Add(headerGrid);
-
-            var tabs = new TabControl
-            {
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 9.8F, FontStyle.Bold),
-                Padding = new Point(10, 6)
-            };
-
-            var tabEmployees = new TabPage("👥 Nhân viên & Lương") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-            var tabLeaves = new TabPage("📝 Duyệt nghỉ phép") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-            var tabPwdReset = new TabPage("🔑 Quên mật khẩu") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-            var tabOvertime = new TabPage("⏱ Tăng ca (OT)") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-            var tabAttendance = new TabPage("📊 Chấm công & Sửa công") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-            var tabPayroll = new TabPage("💰 Bảng lương (26→25)") { BackColor = UiTheme.Canvas, Padding = new Padding(12) };
-
-            BuildEmployeesTab(tabEmployees);
-            BuildLeavesTab(tabLeaves);
-            BuildPasswordResetTab(tabPwdReset);
-            BuildOvertimeTab(tabOvertime);
-            BuildAttendanceTab(tabAttendance);
-            BuildPayrollTab(tabPayroll);
-
-            tabs.TabPages.Add(tabEmployees);
-            tabs.TabPages.Add(tabLeaves);
-            tabs.TabPages.Add(tabPwdReset);
-            tabs.TabPages.Add(tabOvertime);
-            tabs.TabPages.Add(tabAttendance);
-            tabs.TabPages.Add(tabPayroll);
-
-            Controls.Add(tabs);
-            Controls.Add(header);
-
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+            var body = Workspace(this, "Quản trị nhân sự", $"{_adminTen}  ·  {_adminMaNV}", 1260, 724, 1000, 612);
+            Sections(this, body,
+                ("Nhân viên", "team", BuildEmployeesTab()),
+                ("Nghỉ phép", "vacation", BuildLeavesTab()),
+                ("Mật khẩu", "reset", BuildPasswordResetTab()),
+                ("Tăng ca", "extra", BuildOvertimeTab()),
+                ("Chấm công", "record", BuildAttendanceTab()),
+                ("Bảng lương", "salary", BuildPayrollTab()));
+            UitStyle.FinishLayout(this);
         }
 
-        // -------------------- TAB 1: EMPLOYEES --------------------
-
-        private void BuildEmployeesTab(TabPage tab)
+        private Panel BuildEmployeesTab()
         {
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var leftCard = new RoundedPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 12, 0), Padding = new Padding(14) };
-            var searchBar = new Panel { Dock = DockStyle.Top, Height = 44 };
-            _txtSearchEmp = new TextBox
-            {
-                Location = new Point(0, 6),
-                Size = new Size(260, 29),
-                Font = UiTheme.FontBody,
-                PlaceholderText = "Tìm theo mã NV hoặc họ tên..."
-            };
-            _txtSearchEmp.TextChanged += (_, _) => RenderEmployeeGrid();
-
-            var btnRefreshEmp = new ModernButton
-            {
-                Text = "⟳ Tải lại",
-                Size = new Size(100, 32),
-                Location = new Point(272, 4),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark,
-                Font = UiTheme.FontSmallBold
-            };
-            btnRefreshEmp.Click += async (_, _) => await TaiDanhSachNhanVienAsync();
-
-            var btnAddEmp = new ModernButton
-            {
-                Text = "+ Tạo NV",
-                Size = new Size(105, 32),
-                Location = new Point(380, 4),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark,
-                Font = UiTheme.FontSmallBold
-            };
-            btnAddEmp.Click += async (_, _) =>
+            _txtSearchEmp = Input("Tìm theo mã hoặc họ tên");
+            var refresh = Secondary("Tải lại", "refresh", async (_, _) => await TaiDanhSachNhanVienAsync());
+            var add = Primary("Tạo tài khoản", "add", async (_, _) =>
             {
                 using var frm = new FormDangKy(_sessionToken, _adminMaNV);
                 if (frm.ShowDialog(this) == DialogResult.OK)
                     await TaiDanhSachNhanVienAsync();
-            };
+            });
+            var toolbar = Row(10, (Framed(_txtSearchEmp, "Tìm nhân viên", "search"), -1), (refresh, 108), (add, 152));
+            _dgvEmployees = Grid("Danh sách nhân viên");
+            var list = Sheet(16, 14, (toolbar, 42), (_dgvEmployees, -1));
 
-            var btnDeleteEmp = new ModernButton
-            {
-                Text = "🗑 Xóa NV",
-                Size = new Size(105, 32),
-                Location = new Point(493, 4),
-                BaseColor = UiTheme.Rose,
-                HoverColor = UiTheme.RoseDark,
-                Font = UiTheme.FontSmallBold
-            };
-            btnDeleteEmp.Click += BtnDeleteEmp_Click;
-
-            searchBar.Controls.Add(btnDeleteEmp);
-            searchBar.Controls.Add(btnAddEmp);
-            searchBar.Controls.Add(btnRefreshEmp);
-            searchBar.Controls.Add(_txtSearchEmp);
-
-            _dgvEmployees = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvEmployees);
+            _txtEmpMa = Input();
+            _txtEmpMa.ReadOnly = true;
+            _txtEmpTen = Input();
+            _cboEmpRole = Roles();
+            _txtEmpSalary = Input();
+            _txtEmpStdDays = Input(value: "26");
+            _txtEmpLeaveBal = Input(value: "1.0");
+            _txtResetPass = Input("Mật khẩu mới", "123456", password: true);
+            var save = Primary("Lưu thay đổi", "save", BtnSaveEmp_Click);
+            var reset = Warning("Đặt lại", "unlock", BtnResetPass_Click);
+            var remove = Warning("Xóa tài khoản", "remove", BtnDeleteEmp_Click, true);
+            var info = Row(12, (Editor("Mã nhân viên", _txtEmpMa), 123), (Editor("Họ và tên", _txtEmpTen), -1));
+            var pay = Row(12, (Editor("Vai trò", _cboEmpRole), 153), (Editor("Lương cơ bản (đồng)", _txtEmpSalary), -1));
+            var days = Row(12, (Editor("Công chuẩn mỗi kỳ", _txtEmpStdDays), -1),
+                (Editor("Ngày phép còn lại", _txtEmpLeaveBal), -1));
+            var actions = Row(12, (remove, -1), (save, -1));
+            var resetBar = Row(10, (Framed(_txtResetPass, "Mật khẩu mới", "key"), -1), (reset, 110));
+            var detail = Sheet(16, 9, (Heading("Thông tin nhân viên"), 27), (info, 62), (pay, 62), (days, 62),
+                (actions, 40), (Rule(), 1), (Caption("Đặt lại mật khẩu cho tài khoản đang chọn"), 21), (resetBar, 40));
+            _txtSearchEmp.TextChanged += (_, _) => RenderEmployeeGrid();
             _dgvEmployees.SelectionChanged += DgvEmployees_SelectionChanged;
-
-            leftCard.Controls.Add(_dgvEmployees);
-            leftCard.Controls.Add(searchBar);
-
-            var rightCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(18) };
-            rightCard.Controls.Add(new Label
+            _dgvEmployees.CellFormatting += (_, e) =>
             {
-                Text = "CHỈNH SỬA THÔNG TIN, CÔNG CHUẨN & QUỸ PHÉP",
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                UseMnemonic = false,
-                Location = new Point(18, 14)
-            });
-
-            int y = 50;
-            _txtEmpMa = AddInput(rightCard, "Mã nhân viên", ref y, readOnly: true);
-            _txtEmpTen = AddInput(rightCard, "Họ và tên", ref y);
-
-            rightCard.Controls.Add(new Label { Text = "Chức vụ", Font = UiTheme.FontSmallBold, ForeColor = UiTheme.TextPrimary, AutoSize = true, Location = new Point(18, y) });
-            rightCard.Controls.Add(new Label { Text = "Công chuẩn / kỳ", Font = UiTheme.FontSmallBold, ForeColor = UiTheme.TextPrimary, AutoSize = true, Location = new Point(205, y) });
-            rightCard.Controls.Add(new Label { Text = "Phép còn lại", Font = UiTheme.FontSmallBold, ForeColor = UiTheme.TextPrimary, AutoSize = true, Location = new Point(328, y) });
-
-            _cboEmpRole = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(18, y + 22),
-                Size = new Size(175, 30),
-                Font = UiTheme.FontBody
+                if (e.ColumnIndex < 0 || _dgvEmployees.Columns[e.ColumnIndex].Name != "Chức vụ") return;
+                if (e.Value is "NhanVien" or "Admin")
+                {
+                    e.Value = e.Value is "Admin" ? "Quản trị viên" : "Nhân viên";
+                    e.FormattingApplied = true;
+                }
             };
-            _cboEmpRole.Items.AddRange(new object[] { "NhanVien", "Admin" });
-            _cboEmpRole.SelectedIndex = 0;
-
-            _txtEmpStdDays = new TextBox { Location = new Point(205, y + 22), Size = new Size(110, 29), Font = UiTheme.FontBody, Text = "26" };
-            _txtEmpLeaveBal = new TextBox { Location = new Point(328, y + 22), Size = new Size(110, 29), Font = UiTheme.FontBody, Text = "1.0" };
-
-            rightCard.Controls.Add(_cboEmpRole);
-            rightCard.Controls.Add(_txtEmpStdDays);
-            rightCard.Controls.Add(_txtEmpLeaveBal);
-            y += 64;
-
-            _txtEmpSalary = AddInput(rightCard, "Mức lương cơ bản (VNĐ/tháng)", ref y);
-
-            var btnSaveEmp = new ModernButton
-            {
-                Text = "✓  Lưu thay đổi nhân viên",
-                Location = new Point(18, y + 4),
-                Size = new Size(420, 40),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark
-            };
-            btnSaveEmp.Click += BtnSaveEmp_Click;
-            rightCard.Controls.Add(btnSaveEmp);
-            y += 58;
-
-            rightCard.Controls.Add(new Label
-            {
-                Text = "Đặt lại mật khẩu trực tiếp cho nhân viên đang chọn",
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextSecondary,
-                AutoSize = true,
-                Location = new Point(18, y)
-            });
-
-            _txtResetPass = new TextBox { Location = new Point(18, y + 24), Size = new Size(275, 29), Font = UiTheme.FontBody, Text = "123456" };
-            var btnResetPass = new ModernButton
-            {
-                Text = "Đặt lại MK",
-                Location = new Point(303, y + 22),
-                Size = new Size(135, 34),
-                BaseColor = UiTheme.Amber,
-                HoverColor = Color.FromArgb(217, 119, 6),
-                Font = UiTheme.FontSmallBold
-            };
-            btnResetPass.Click += BtnResetPass_Click;
-            rightCard.Controls.Add(btnResetPass);
-            rightCard.Controls.Add(_txtResetPass);
-
-            var btnDeleteEmpDetail = new ModernButton
-            {
-                Text = "🗑  Xóa tài khoản nhân viên đang chọn",
-                Location = new Point(18, y + 72),
-                Size = new Size(420, 38),
-                BaseColor = UiTheme.Rose,
-                HoverColor = UiTheme.RoseDark,
-                Font = UiTheme.FontSmallBold
-            };
-            btnDeleteEmpDetail.Click += BtnDeleteEmp_Click;
-            rightCard.Controls.Add(btnDeleteEmpDetail);
-
-            split.Controls.Add(leftCard, 0, 0);
-            split.Controls.Add(rightCard, 1, 0);
-            tab.Controls.Add(split);
+            return Split(true, 14, (list, -1), (detail, 404));
         }
 
-        // -------------------- TAB 2: LEAVE APPROVALS --------------------
-
-        private void BuildLeavesTab(TabPage tab)
+        private static ComboBox StatusFilter()
         {
-            var topCard = new RoundedPanel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 11, 14, 11) };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
+            var box = Choices("Tất cả", "ChoDuyet", "DaDuyet", "TuChoi");
+            box.Format += (_, e) => e.Value = UiTheme.FormatStatusVietnamese(e.ListItem?.ToString());
+            return box;
+        }
 
-            flow.Controls.Add(new Label { Text = "Lọc trạng thái:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 8, 0) });
-            _cboLeaveFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140, Margin = new Padding(0, 6, 12, 0) };
-            _cboLeaveFilter.Items.AddRange(new object[] { "Tất cả", "ChoDuyet", "DaDuyet", "TuChoi" });
-            _cboLeaveFilter.SelectedIndex = 0;
+        private Panel BuildLeavesTab()
+        {
+            _cboLeaveFilter = StatusFilter();
             _cboLeaveFilter.SelectedIndexChanged += async (_, _) =>
             {
                 if (!string.IsNullOrWhiteSpace(_sessionToken)) await TaiDanhSachDonNghiAsync();
             };
-            flow.Controls.Add(_cboLeaveFilter);
-
-            var btnRefresh = new ModernButton { Text = "⟳ Tải lại", Size = new Size(105, 36), BaseColor = UiTheme.Primary, HoverColor = UiTheme.PrimaryDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 14, 0) };
-            btnRefresh.Click += async (_, _) => await TaiDanhSachDonNghiAsync();
-            flow.Controls.Add(btnRefresh);
-
-            flow.Controls.Add(new Label { Text = "Lý do từ chối:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _txtLeaveRejectReason = new TextBox { Width = 260, Margin = new Padding(0, 7, 12, 0), Font = UiTheme.FontBody, PlaceholderText = "Nhập lý do nếu từ chối..." };
-            flow.Controls.Add(_txtLeaveRejectReason);
-
-            var btnApprove = new ModernButton { Text = "✓ Duyệt đơn", Size = new Size(130, 36), BaseColor = UiTheme.Emerald, HoverColor = UiTheme.EmeraldDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 8, 0) };
-            btnApprove.Click += async (_, _) => await XuLyDuyetDonNghiAsync(approve: true);
-
-            var btnReject = new ModernButton { Text = "✕ Từ chối", Size = new Size(120, 36), BaseColor = UiTheme.Rose, HoverColor = UiTheme.RoseDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 0, 0) };
-            btnReject.Click += async (_, _) => await XuLyDuyetDonNghiAsync(approve: false);
-
-            flow.Controls.Add(btnApprove);
-            flow.Controls.Add(btnReject);
-            topCard.Controls.Add(flow);
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            _dgvLeaves = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvLeaves);
+            var refresh = Secondary("Tải lại", "refresh", async (_, _) => await TaiDanhSachDonNghiAsync());
+            var header = Row(10, (Heading("Duyệt đơn nghỉ phép"), -1), (Caption("Trạng thái"), 74),
+                (Framed(_cboLeaveFilter, "Lọc đơn nghỉ phép"), 165), (refresh, 114));
+            _txtLeaveRejectReason = Input("Nhập lý do nếu từ chối đơn");
+            var approve = Primary("Duyệt đơn", "ok", async (_, _) => await XuLyDuyetDonNghiAsync(true));
+            var reject = Warning("Từ chối", "close", async (_, _) => await XuLyDuyetDonNghiAsync(false), true);
+            var actions = Row(10, (Caption("Lý do từ chối"), 99), (Framed(_txtLeaveRejectReason, "Lý do từ chối"), -1),
+                (reject, 126), (approve, 146));
+            _dgvLeaves = Grid("Đơn xin nghỉ phép");
             _dgvLeaves.CellFormatting += (_, e) => FormatLeaveAndStatusCells(_dgvLeaves, e);
-            gridCard.Controls.Add(_dgvLeaves);
-
-            tab.Controls.Add(gridCard);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(topCard);
+            return Sheet(18, 14, (header, 40), (_dgvLeaves, -1), (Rule(), 1), (actions, 42));
         }
 
-        // -------------------- TAB 3: PASSWORD RESET APPROVALS --------------------
-
-        private void BuildPasswordResetTab(TabPage tab)
+        private Panel BuildPasswordResetTab()
         {
-            var topCard = new RoundedPanel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 11, 14, 11) };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
-
-            flow.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboPwdFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 125, Margin = new Padding(0, 6, 10, 0) };
-            _cboPwdFilter.Items.AddRange(new object[] { "Tất cả", "ChoDuyet", "DaDuyet", "TuChoi" });
-            _cboPwdFilter.SelectedIndex = 0;
+            _cboPwdFilter = StatusFilter();
             _cboPwdFilter.SelectedIndexChanged += async (_, _) =>
             {
                 if (!string.IsNullOrWhiteSpace(_sessionToken)) await TaiYeuCauQuenMatKhauAsync();
             };
-            flow.Controls.Add(_cboPwdFilter);
-
-            var btnRefresh = new ModernButton { Text = "⟳ Tải lại", Size = new Size(95, 36), BaseColor = UiTheme.Primary, HoverColor = UiTheme.PrimaryDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 10, 0) };
-            btnRefresh.Click += async (_, _) => await TaiYeuCauQuenMatKhauAsync();
-            flow.Controls.Add(btnRefresh);
-
-            flow.Controls.Add(new Label { Text = "MK tạm:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 4, 0) });
-            _txtPwdTemp = new TextBox { Width = 140, Margin = new Padding(0, 7, 10, 0), Font = UiTheme.FontBody, PlaceholderText = "Để trống = tự sinh" };
-            flow.Controls.Add(_txtPwdTemp);
-
-            flow.Controls.Add(new Label { Text = "Lý do từ chối:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 4, 0) });
-            _txtPwdRejectReason = new TextBox { Width = 175, Margin = new Padding(0, 7, 10, 0), Font = UiTheme.FontBody, PlaceholderText = "Nếu từ chối..." };
-            flow.Controls.Add(_txtPwdRejectReason);
-
-            var btnApprove = new ModernButton { Text = "✓ Duyệt & Cấp MK tạm", Size = new Size(165, 36), BaseColor = UiTheme.Emerald, HoverColor = UiTheme.EmeraldDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 8, 0) };
-            btnApprove.Click += async (_, _) => await XuLyDuyetQuenMatKhauAsync(approve: true);
-
-            var btnReject = new ModernButton { Text = "✕ Từ chối", Size = new Size(105, 36), BaseColor = UiTheme.Rose, HoverColor = UiTheme.RoseDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 0, 0) };
-            btnReject.Click += async (_, _) => await XuLyDuyetQuenMatKhauAsync(approve: false);
-
-            flow.Controls.Add(btnApprove);
-            flow.Controls.Add(btnReject);
-            topCard.Controls.Add(flow);
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            _dgvPwdResets = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvPwdResets);
+            var refresh = Secondary("Tải lại", "refresh", async (_, _) => await TaiYeuCauQuenMatKhauAsync());
+            var header = Row(10, (Heading("Yêu cầu khôi phục mật khẩu"), -1), (Caption("Trạng thái"), 74),
+                (Framed(_cboPwdFilter, "Lọc yêu cầu khôi phục"), 165), (refresh, 114));
+            _txtPwdTemp = Input("Để trống để tự tạo", password: true);
+            _txtPwdRejectReason = Input("Nhập lý do nếu từ chối");
+            var approve = Primary("Cấp mật khẩu tạm", "ok", async (_, _) => await XuLyDuyetQuenMatKhauAsync(true));
+            var reject = Warning("Từ chối", "close", async (_, _) => await XuLyDuyetQuenMatKhauAsync(false), true);
+            var actions = Row(10, (Caption("Mật khẩu tạm"), 98), (Framed(_txtPwdTemp, "Mật khẩu tạm"), -1),
+                (approve, 181), (Rule(), 1), (Framed(_txtPwdRejectReason, "Lý do từ chối"), -1), (reject, 119));
+            _dgvPwdResets = Grid("Yêu cầu khôi phục mật khẩu");
             _dgvPwdResets.CellFormatting += (_, e) => FormatLeaveAndStatusCells(_dgvPwdResets, e);
-            gridCard.Controls.Add(_dgvPwdResets);
-
-            tab.Controls.Add(gridCard);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(topCard);
+            return Sheet(18, 14, (header, 40), (_dgvPwdResets, -1), (Rule(), 1), (actions, 42));
         }
 
-        // -------------------- TAB 4: OVERTIME (OT) --------------------
-
-        private void BuildOvertimeTab(TabPage tab)
+        private Panel BuildOvertimeTab()
         {
-            (int defM, int defY) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
-            var topCard = new RoundedPanel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 11, 14, 11) };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
-
-            flow.Controls.Add(new Label { Text = "Kỳ tháng:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboOtThang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80, Margin = new Padding(0, 6, 10, 0) };
-            for (int m = 1; m <= 12; m++) _cboOtThang.Items.Add(m);
-            _cboOtThang.SelectedItem = defM;
-            flow.Controls.Add(_cboOtThang);
-
-            flow.Controls.Add(new Label { Text = "Năm:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboOtNam = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90, Margin = new Padding(0, 6, 16, 0) };
-            for (int y = DateTime.Today.Year - 2; y <= DateTime.Today.Year + 1; y++) _cboOtNam.Items.Add(y);
-            _cboOtNam.SelectedItem = defY;
-            flow.Controls.Add(_cboOtNam);
-
-            var btnLoad = new ModernButton { Text = "⟳ Tải DS Tăng ca", Size = new Size(145, 36), BaseColor = UiTheme.Primary, HoverColor = UiTheme.PrimaryDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 10, 0) };
-            btnLoad.Click += async (_, _) => await TaiDanhSachTangCaAsync();
-
-            var btnCreate = new ModernButton { Text = "+ Tạo ca tăng ca (OT)", Size = new Size(175, 36), BaseColor = UiTheme.Emerald, HoverColor = UiTheme.EmeraldDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 10, 0) };
-            btnCreate.Click += async (_, _) =>
+            var period = Period(out _cboOtThang, out _cboOtNam);
+            var load = Secondary("Tải lại", "refresh", async (_, _) => await TaiDanhSachTangCaAsync());
+            var create = Primary("Phân công tăng ca", "add", async (_, _) =>
             {
                 using var dlg = new FormTaoTangCaDialog(_sessionToken, _adminMaNV, _employees);
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                     await Task.WhenAll(TaiDanhSachTangCaAsync(), TaiBangLuongCongTyAsync());
-            };
-
-            var btnDel = new ModernButton { Text = "Xóa OT đã chọn", Size = new Size(145, 36), BaseColor = UiTheme.Rose, HoverColor = UiTheme.RoseDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 0, 0) };
-            btnDel.Click += BtnXoaTangCa_Click;
-
-            flow.Controls.Add(btnLoad);
-            flow.Controls.Add(btnCreate);
-            flow.Controls.Add(btnDel);
-            topCard.Controls.Add(flow);
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            _dgvOvertime = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvOvertime);
-            gridCard.Controls.Add(_dgvOvertime);
-
-            tab.Controls.Add(gridCard);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(topCard);
+            });
+            var delete = Warning("Xóa ca", "remove", BtnXoaTangCa_Click, true);
+            var top = Row(10, (period, 290), (load, 110), (new Panel(), -1), (delete, 120), (create, 191));
+            _dgvOvertime = Grid("Danh sách tăng ca");
+            return Sheet(18, 14, (top, 40), (_dgvOvertime, -1));
         }
 
-        // -------------------- TAB 5: ATTENDANCE & AUDIT LOG --------------------
-
-        private void BuildAttendanceTab(TabPage tab)
+        private Panel BuildAttendanceTab()
         {
-            (int defM, int defY) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
-            var topCard = new RoundedPanel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 11, 14, 11) };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
-
-            flow.Controls.Add(new Label { Text = "Kỳ tháng:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboAttThang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 80, Margin = new Padding(0, 6, 10, 0) };
-            for (int m = 1; m <= 12; m++) _cboAttThang.Items.Add(m);
-            _cboAttThang.SelectedItem = defM;
-            flow.Controls.Add(_cboAttThang);
-
-            flow.Controls.Add(new Label { Text = "Năm:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboAttNam = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90, Margin = new Padding(0, 6, 14, 0) };
-            for (int y = DateTime.Today.Year - 2; y <= DateTime.Today.Year + 1; y++) _cboAttNam.Items.Add(y);
-            _cboAttNam.SelectedItem = defY;
-            flow.Controls.Add(_cboAttNam);
-
-            var btnLoad = new ModernButton { Text = "⟳ Tải công & Log", Size = new Size(145, 36), BaseColor = UiTheme.Primary, HoverColor = UiTheme.PrimaryDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 10, 0) };
-            btnLoad.Click += async (_, _) => await Task.WhenAll(TaiChamCongCongTyAsync(), TaiAuditLogSuaCongAsync());
-
-            var btnEdit = new ModernButton { Text = "✏ Chỉnh sửa / Bổ sung công", Size = new Size(205, 36), BaseColor = UiTheme.Amber, HoverColor = Color.FromArgb(217, 119, 6), Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 10, 0) };
-            btnEdit.Click += BtnChinhSuaCong_Click;
-
-            var btnExport = new ModernButton { Text = "⬇ Xuất Excel Chấm Công", Size = new Size(180, 36), BaseColor = UiTheme.Emerald, HoverColor = UiTheme.EmeraldDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 0, 0) };
-            btnExport.Click += BtnExportCompanyAttendance_Click;
-
-            flow.Controls.Add(btnLoad);
-            flow.Controls.Add(btnEdit);
-            flow.Controls.Add(btnExport);
-            topCard.Controls.Add(flow);
-
-            var mainRows = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-            mainRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            mainRows.RowStyles.Add(new RowStyle(SizeType.Percent, 58F));
-            mainRows.RowStyles.Add(new RowStyle(SizeType.Percent, 42F));
-
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65F));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 12, 0), Padding = new Padding(14) };
-            _dgvAttendance = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvAttendance);
+            var period = Period(out _cboAttThang, out _cboAttNam);
+            var load = Secondary("Tải lại", "refresh", async (_, _) =>
+                await Task.WhenAll(TaiChamCongCongTyAsync(), TaiAuditLogSuaCongAsync()));
+            var edit = Warning("Sửa hoặc bổ sung công", "edit", BtnChinhSuaCong_Click);
+            var export = Secondary("Xuất Excel", "download", BtnExportCompanyAttendance_Click);
+            var top = Row(10, (period, 290), (load, 110), (new Panel(), -1), (edit, 222), (export, 142));
+            _dgvAttendance = Grid("Bảng chấm công");
             _dgvAttendance.CellFormatting += (_, e) => FormatLeaveAndStatusCells(_dgvAttendance, e);
-            gridCard.Controls.Add(_dgvAttendance);
-
-            var chartCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            chartCard.Controls.Add(new Label { Text = "TỔNG QUAN TRẠNG THÁI CHẤM CÔNG", Dock = DockStyle.Top, Height = 26, Font = UiTheme.FontSection, ForeColor = UiTheme.TextPrimary });
-            _chartCompany = new CartesianChart { Dock = DockStyle.Fill, BackColor = UiTheme.Surface };
-            chartCard.Controls.Add(_chartCompany);
-            _chartCompany.BringToFront();
-
-            split.Controls.Add(gridCard, 0, 0);
-            split.Controls.Add(chartCard, 1, 0);
-
-            var auditCard = new RoundedPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0), Padding = new Padding(14) };
-            auditCard.Controls.Add(new Label { Text = "AUDIT LOG CHỈNH SỬA CÔNG (AttendanceEditLogs)", Dock = DockStyle.Top, Height = 26, Font = UiTheme.FontSection, ForeColor = UiTheme.TextPrimary });
-            _dgvAuditLogs = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvAuditLogs);
-            auditCard.Controls.Add(_dgvAuditLogs);
-            _dgvAuditLogs.BringToFront();
-
-            mainRows.Controls.Add(split, 0, 0);
-            mainRows.Controls.Add(auditCard, 0, 1);
-
-            tab.Controls.Add(mainRows);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(topCard);
+            _chartCompany = new CartesianChart { BackColor = Color.White };
+            _dgvAuditLogs = Grid("Nhật ký chỉnh sửa công");
+            var totals = Sheet(12, 6, (Heading("Tổng quan chấm công"), 24), (_chartCompany, -1));
+            var table = Sheet(12, 6, (Heading("Bảng chấm công"), 24), (_dgvAttendance, -1));
+            var history = Sheet(12, 6, (Heading("Nhật ký chỉnh sửa công"), 24), (_dgvAuditLogs, -1));
+            return Split(false, 10, (Sheet(12, 0, (top, -1)), 64),
+                (Split(true, 12, (table, -67), (totals, -33)), -56), (history, -44));
         }
 
-        // -------------------- TAB 6: COMPANY PAYROLL (CYCLE 26->25) --------------------
-
-        private void BuildPayrollTab(TabPage tab)
+        private Panel BuildPayrollTab()
         {
-            (int defM, int defY) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
-            var topCard = new RoundedPanel { Dock = DockStyle.Top, Height = 64, Padding = new Padding(14, 11, 14, 11) };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
-
-            flow.Controls.Add(new Label { Text = "Kỳ tháng:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboPayThang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 76, Margin = new Padding(0, 6, 10, 0) };
-            for (int m = 1; m <= 12; m++) _cboPayThang.Items.Add(m);
-            _cboPayThang.SelectedItem = defM;
+            var period = Period(out _cboPayThang, out _cboPayNam);
+            _lblPayCycle = UitStyle.Label("", UiTheme.FontSmallBold, UitStyle.Blue);
             _cboPayThang.SelectedIndexChanged += (_, _) => UpdatePayCycleLabel();
-            flow.Controls.Add(_cboPayThang);
-
-            flow.Controls.Add(new Label { Text = "Năm:", AutoSize = true, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 10, 6, 0) });
-            _cboPayNam = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 86, Margin = new Padding(0, 6, 12, 0) };
-            for (int y = DateTime.Today.Year - 2; y <= DateTime.Today.Year + 1; y++) _cboPayNam.Items.Add(y);
-            _cboPayNam.SelectedItem = defY;
             _cboPayNam.SelectedIndexChanged += (_, _) => UpdatePayCycleLabel();
-            flow.Controls.Add(_cboPayNam);
-
-            _lblPayCycle = new Label { Text = "", AutoSize = true, Font = UiTheme.FontSmallBold, ForeColor = UiTheme.Primary, Margin = new Padding(0, 10, 14, 0) };
             UpdatePayCycleLabel();
-            flow.Controls.Add(_lblPayCycle);
+            var calculate = Secondary("Tính lương", "refresh", async (_, _) => await TaiBangLuongCongTyAsync());
+            var save = Primary("Chốt bảng lương", "ok", BtnSaveAllPayroll_Click);
+            var export = Secondary("Xuất Excel", "download", BtnExportCompanyPayroll_Click);
+            var top = Row(10, (period, 290), (_lblPayCycle, -1), (calculate, 145), (export, 138), (save, 179));
 
-            var btnCalc = new ModernButton { Text = "⟳ Tính bảng lương", Size = new Size(148, 36), BaseColor = UiTheme.Primary, HoverColor = UiTheme.PrimaryDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 8, 0) };
-            btnCalc.Click += async (_, _) => await TaiBangLuongCongTyAsync();
-
-            var btnSaveAll = new ModernButton { Text = "✓ Chốt & Lưu toàn bộ SQL", Size = new Size(185, 36), BaseColor = UiTheme.Emerald, HoverColor = UiTheme.EmeraldDark, Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 8, 0) };
-            btnSaveAll.Click += BtnSaveAllPayroll_Click;
-
-            var btnExportPay = new ModernButton { Text = "⬇ Xuất Excel", Size = new Size(135, 36), BaseColor = UiTheme.Violet, HoverColor = Color.FromArgb(109, 40, 217), Font = UiTheme.FontSmallBold, Margin = new Padding(0, 2, 0, 0) };
-            btnExportPay.Click += BtnExportCompanyPayroll_Click;
-
-            flow.Controls.Add(btnCalc);
-            flow.Controls.Add(btnSaveAll);
-            flow.Controls.Add(btnExportPay);
-            topCard.Controls.Add(flow);
-
-            var kpiGrid = new TableLayoutPanel { Dock = DockStyle.Top, Height = 94, ColumnCount = 4, RowCount = 1 };
-            for (int i = 0; i < 4; i++) kpiGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25F));
-            kpiGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            _kpiPayEmp = AddKpi(kpiGrid, 0, "Tổng số nhân viên", "0", UiTheme.Primary);
-            _kpiPayTotal = AddKpi(kpiGrid, 1, "Tổng quỹ lương thực lĩnh", "0 đ", UiTheme.Emerald);
-            _kpiPayOt = AddKpi(kpiGrid, 2, "Tổng giờ tăng ca (OT)", "0h", UiTheme.Violet);
-            _kpiPayLate = AddKpi(kpiGrid, 3, "Tổng phút muộn / về sớm", "0 phút", UiTheme.Amber);
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            _dgvPayroll = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvPayroll);
-            gridCard.Controls.Add(_dgvPayroll);
-
-            tab.Controls.Add(gridCard);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(kpiGrid);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(topCard);
+            var employees = Metric("Nhân viên", "0", "employee", out _kpiPayEmp);
+            var total = Metric("Tổng thực lĩnh", "0 đ", "total", out _kpiPayTotal);
+            var hours = Metric("Tăng ca", "0 giờ", "hours", out _kpiPayOt);
+            var late = Metric("Đi muộn và về sớm", "0 phút", "late", out _kpiPayLate);
+            var numbers = Row(16, (employees, -22), (total, -30), (hours, -21), (late, -27));
+            _dgvPayroll = Grid("Bảng lương toàn công ty");
+            _dgvPayroll.CellFormatting += (_, e) =>
+            {
+                if (e.ColumnIndex >= 0 && _dgvPayroll.Columns[e.ColumnIndex].Name == "Trạng thái")
+                    UiTheme.ApplyStatusCellStyle(e.CellStyle, e.Value is "Tạm tính" ? "ChoDuyet" : "DaDuyet");
+            };
+            return Split(false, 12, (Sheet(12, 0, (top, -1)), 64), (Sheet(16, 0, (numbers, -1)), 84),
+                (Sheet(14, 0, (_dgvPayroll, -1)), -1));
         }
 
         private void UpdatePayCycleLabel()
@@ -647,30 +263,6 @@ namespace QuanLyChamCong
             int y = _cboPayNam.SelectedItem is int sy ? sy : defY;
             (DateTime s, DateTime e) = PayrollCalculator.GetPayrollCycleDates(m, y);
             _lblPayCycle.Text = $"({s:dd/MM} → {e:dd/MM})";
-        }
-
-        private static TextBox AddInput(Control parent, string label, ref int y, bool readOnly = false)
-        {
-            parent.Controls.Add(new Label { Text = label, Font = UiTheme.FontSmallBold, ForeColor = UiTheme.TextPrimary, AutoSize = true, Location = new Point(18, y) });
-            var txt = new TextBox { Location = new Point(18, y + 22), Size = new Size(420, 29), Font = UiTheme.FontBody, ReadOnly = readOnly };
-            parent.Controls.Add(txt);
-            y += 62;
-            return txt;
-        }
-
-        private static Label AddKpi(TableLayoutPanel grid, int col, string title, string val, Color accent)
-        {
-            var card = new RoundedPanel { Dock = DockStyle.Fill, AccentColor = accent, Padding = new Padding(14, 10, 10, 8), Margin = col == 3 ? new Padding(0) : new Padding(0, 0, 10, 0) };
-            var inner = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
-            inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
-            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            inner.Controls.Add(new Label { Text = title, Dock = DockStyle.Fill, Font = UiTheme.FontSmall, ForeColor = UiTheme.TextSecondary, UseMnemonic = false }, 0, 0);
-            var lblVal = new Label { Text = val, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 13F, FontStyle.Bold), ForeColor = UiTheme.TextPrimary, TextAlign = ContentAlignment.MiddleLeft };
-            inner.Controls.Add(lblVal, 0, 1);
-            card.Controls.Add(inner);
-            grid.Controls.Add(card, col, 0);
-            return lblVal;
         }
 
         private static void FormatLeaveAndStatusCells(DataGridView dgv, DataGridViewCellFormattingEventArgs e)
@@ -690,7 +282,6 @@ namespace QuanLyChamCong
 
         private async void FormAdmin_Load(object? sender, EventArgs e)
         {
-            UiTheme.ApplyDpiPolish(this);
             if (string.IsNullOrWhiteSpace(_sessionToken))
                 return;
 
@@ -733,6 +324,14 @@ namespace QuanLyChamCong
                 dt.Rows.Add(emp.MaNV, emp.Ten, emp.ChucVu, UiTheme.FormatVnd(emp.MucLuong), emp.SoNgayCongChuan, $"{emp.SoNgayPhepConLai:0.0}");
 
             _dgvEmployees.DataSource = dt;
+            if (filtered.Count == 0)
+            {
+                _txtEmpMa.Clear();
+                _txtEmpTen.Clear();
+                _txtEmpSalary.Clear();
+                _txtEmpLeaveBal.Clear();
+                _txtEmpStdDays.Clear();
+            }
         }
 
         private void DgvEmployees_SelectionChanged(object? sender, EventArgs e)
@@ -890,6 +489,7 @@ namespace QuanLyChamCong
                 dt.Rows.Add(d.ID, d.MaNV, d.TenNV, $"{d.SoNgayPhepConLai:0.0}", d.NgayNghi, UiTheme.FormatStatusVietnamese(d.ThoiLuong), $"{d.SoNgay:0.0}", d.LoaiNghi, d.LyDo, d.TrangThai, d.LyDoTuChoi ?? d.NguoiDuyet ?? "");
             }
             _dgvLeaves.DataSource = dt;
+            if (_dgvLeaves.Columns.Contains("Trạng thái")) _dgvLeaves.Columns["Trạng thái"]!.DisplayIndex = 3;
         }
 
         private async Task XuLyDuyetDonNghiAsync(bool approve)
@@ -1091,12 +691,12 @@ namespace QuanLyChamCong
                 {
                     Name = "Lượt",
                     Values = new[] { dungGio, diMuon, chuaOut },
-                    Fill = new SolidColorPaint(new SKColor(16, 185, 129)),
-                    DataLabelsPaint = new SolidColorPaint(new SKColor(15, 23, 42)),
+                    Fill = new SolidColorPaint(new SKColor(22, 87, 181)),
+                    DataLabelsPaint = new SolidColorPaint(new SKColor(20, 43, 76)),
                     DataLabelsSize = 14
                 }
             };
-            _chartCompany.XAxes = new[] { new Axis { Labels = new[] { "Đúng giờ", "Muộn / Về sớm", "Chưa Check-Out" }, TextSize = 11 } };
+            _chartCompany.XAxes = new[] { new Axis { Labels = new[] { "Đúng giờ", "Muộn / sớm", "Chưa ra ca" }, TextSize = 11 } };
         }
 
         private void BindAuditLogs(List<AttendanceEditLogDto> logs)
@@ -1189,6 +789,7 @@ namespace QuanLyChamCong
             }
 
             _dgvPayroll.DataSource = dt;
+            if (_dgvPayroll.Columns.Contains("Thực lĩnh")) _dgvPayroll.Columns["Thực lĩnh"]!.DisplayIndex = 2;
             _kpiPayEmp.Text = $"{list.Count} nhân viên";
             _kpiPayTotal.Text = UiTheme.FormatVnd(total);
             _kpiPayOt.Text = $"{totalOt:0.##} giờ";

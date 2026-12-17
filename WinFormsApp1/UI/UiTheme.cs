@@ -44,7 +44,7 @@ namespace QuanLyChamCong.UI
         private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
 
         public static string FormatVnd(decimal amount)
-            => string.Format(ViCulture, "{0:N0} đ", amount);
+            => amount == 0m ? "0 đ" : string.Format(ViCulture, "{0:N0} đ", amount);
 
         public static string FormatStatusVietnamese(string? status)
         {
@@ -53,39 +53,49 @@ namespace QuanLyChamCong.UI
                 "DungGio" => "Đúng giờ",
                 "DiMuon" => "Đi muộn",
                 "VeSom" => "Về sớm",
-                "DiMuonVeSom" => "Đi muộn & Về sớm",
-                "ChuaCheckOut" => "Chưa Check-Out",
+                "DiMuonVeSom" => "Muộn, về sớm",
+                "ChuaCheckOut" => "Chưa ra ca",
                 "ChoDuyet" => "Chờ duyệt",
                 "DaDuyet" => "Đã duyệt",
                 "TuChoi" => "Từ chối",
                 "CoLuong" => "Nghỉ có lương",
                 "KhongLuong" => "Nghỉ không lương",
-                "CaNgay" => "Cả ngày (1.0)",
-                "NuaNgaySang" => "Nửa ngày — Sáng (0.5)",
-                "NuaNgayChieu" => "Nửa ngày — Chiều (0.5)",
+                "CaNgay" => "Cả ngày",
+                "NuaNgaySang" => "Buổi sáng",
+                "NuaNgayChieu" => "Buổi chiều",
                 _ => string.IsNullOrWhiteSpace(status) ? "Chưa chấm công" : status
             };
         }
+
+        internal static (Color Background, Color Text) StatusColors(string? status)
+            => FormatStatusVietnamese(status) switch
+            {
+                "Đúng giờ" or "Đã duyệt" or "Nghỉ có lương" => (EmeraldSoft, EmeraldText),
+                "Đi muộn" or "Về sớm" or "Nghỉ không lương" => (AmberSoft, AmberText),
+                "Chờ duyệt" => (InfoSoft, InfoText),
+                "Chưa ra ca" or "Chưa Check-Out" or "Muộn, về sớm" or "Đi muộn & Về sớm" or "Từ chối" => (RoseSoft, RoseText),
+                _ => (SurfaceAlt, TextSecondary)
+            };
 
         public static void StyleDataGridView(DataGridView dgv)
         {
             dgv.BorderStyle = BorderStyle.None;
             dgv.BackgroundColor = Surface;
             dgv.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            dgv.GridColor = Border;
+            dgv.GridColor = UitStyle.Line;
             dgv.EnableHeadersVisualStyles = false;
             dgv.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dgv.ColumnHeadersHeight = 40;
             dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgv.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = NavyLight,
-                ForeColor = Color.White,
-                SelectionBackColor = NavyLight,
-                SelectionForeColor = Color.White,
+                BackColor = UitStyle.LightBlue,
+                ForeColor = UitStyle.DeepBlue,
+                SelectionBackColor = UitStyle.LightBlue,
+                SelectionForeColor = UitStyle.DeepBlue,
                 Font = FontSmallBold,
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
-                Padding = new Padding(8, 0, 8, 0)
+                Padding = new Padding(6, 0, 4, 0)
             };
 
             dgv.DefaultCellStyle = new DataGridViewCellStyle
@@ -95,7 +105,7 @@ namespace QuanLyChamCong.UI
                 Font = FontGridCell,
                 SelectionBackColor = InfoSoft,
                 SelectionForeColor = TextPrimary,
-                Padding = new Padding(8, 4, 8, 4)
+                Padding = new Padding(6, 3, 6, 3)
             };
 
             dgv.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
@@ -113,7 +123,75 @@ namespace QuanLyChamCong.UI
             dgv.AllowUserToResizeRows = false;
             dgv.ReadOnly = true;
             dgv.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv.MultiSelect = false;
+            dgv.ShowCellToolTips = true;
             dgv.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgv.DataBindingComplete += (_, _) => FitColumns(dgv);
+            dgv.DpiChangedAfterParent += (_, _) => FitColumns(dgv);
+            dgv.Paint += (_, e) =>
+            {
+                if (dgv.Rows.Count != 0 || dgv.DataSource == null) return;
+                var rect = dgv.ClientRectangle;
+                rect.Y += dgv.ColumnHeadersHeight;
+                rect.Height -= dgv.ColumnHeadersHeight;
+                if (rect.Height > dgv.LogicalToDeviceUnits(32))
+                    TextRenderer.DrawText(e.Graphics, "Chưa có dữ liệu", FontBody, rect,
+                        UitStyle.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            };
+        }
+
+        private static void FitColumns(DataGridView grid)
+        {
+            foreach (DataGridViewColumn column in grid.Columns)
+            {
+                string key = column.Name;
+                string title = key switch
+                {
+                    "Mức lương CB" => "Lương cơ bản",
+                    "Công chuẩn" => "Công chuẩn",
+                    "Chức vụ" => "Vai trò",
+                    "Ảnh Check-In" => "Ảnh vào ca",
+                    "Ngày OT" => "Ngày tăng ca",
+                    "Giờ OT" => "Giờ tăng ca",
+                    "Tiền OT" => "Tiền tăng ca",
+                    "Admin tạo" => "Người tạo",
+                    "Nghỉ KL" => "Nghỉ không lương",
+                    "Lương CB" => "Lương cơ bản",
+                    "Phản hồi / Từ chối" => "Phản hồi",
+                    _ => key
+                };
+                if (column.HeaderText != title) column.HeaderText = title;
+                bool money = key is "Lương CB" or "Mức lương CB" or "Thực lĩnh" or "Tiền OT" or "Trừ muộn/sớm" or "Lương ngày công";
+                int baseline = key switch
+                {
+                    "ID" => 48,
+                    "Mã NV" or "Kỳ lương" => 78,
+                    "Họ và tên" or "Họ tên" => 154,
+                    "Trạng thái" or "Loại nghỉ" or "Ca" or "Ca làm" => 130,
+                    "Chức vụ" => 108,
+                    "Ngày" or "Ngày công" or "Ngày nghỉ" or "Ngày OT" => 112,
+                    "Ngày gửi" or "Ngày chốt" or "Thời gian sửa" => 169,
+                    "Lý do" or "Ghi chú" or "Phản hồi" or "Phản hồi / Từ chối" or "Lý do chỉnh sửa" or "Lý do sửa" => 185,
+                    "Chu kỳ (Từ → Đến)" or "Trạng thái cũ → mới" => 217,
+                    "Giờ vào cũ → mới" or "Giờ ra cũ → mới" or "Giờ cũ (Vào - Ra)" or "Giờ mới (Vào - Ra)" => 166,
+                    "Giờ vào" or "Giờ ra" or "Từ giờ" or "Đến giờ" => 90,
+                    _ => money ? 130 : 86
+                };
+                int width = Math.Max(grid.LogicalToDeviceUnits(baseline),
+                    TextRenderer.MeasureText(title, FontSmallBold).Width + grid.LogicalToDeviceUnits(28));
+                if (column.MinimumWidth != width) column.MinimumWidth = width;
+                if (column.FillWeight != baseline) column.FillWeight = baseline;
+                if (money)
+                {
+                    column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+                if (key == "Thực lĩnh")
+                {
+                    column.DefaultCellStyle.Font = FontBodyBold;
+                    column.DefaultCellStyle.ForeColor = UitStyle.DeepBlue;
+                }
+            }
         }
 
         public static void ApplyStatusCellStyle(DataGridViewCellStyle? style, string? rawStatus)
@@ -121,53 +199,10 @@ namespace QuanLyChamCong.UI
             if (style == null)
                 return;
 
-            switch (rawStatus)
-            {
-                case "DungGio":
-                case "Đúng giờ":
-                case "DaDuyet":
-                case "Đã duyệt":
-                case "CoLuong":
-                case "Nghỉ có lương":
-                    style.BackColor = EmeraldSoft;
-                    style.ForeColor = EmeraldText;
-                    style.SelectionBackColor = EmeraldSoft;
-                    style.SelectionForeColor = EmeraldText;
-                    style.Font = FontSmallBold;
-                    break;
-                case "DiMuon":
-                case "Đi muộn":
-                case "VeSom":
-                case "Về sớm":
-                case "KhongLuong":
-                case "Nghỉ không lương":
-                    style.BackColor = AmberSoft;
-                    style.ForeColor = AmberText;
-                    style.SelectionBackColor = AmberSoft;
-                    style.SelectionForeColor = AmberText;
-                    style.Font = FontSmallBold;
-                    break;
-                case "ChoDuyet":
-                case "Chờ duyệt":
-                    style.BackColor = InfoSoft;
-                    style.ForeColor = InfoText;
-                    style.SelectionBackColor = InfoSoft;
-                    style.SelectionForeColor = InfoText;
-                    style.Font = FontSmallBold;
-                    break;
-                case "ChuaCheckOut":
-                case "Chưa Check-Out":
-                case "DiMuonVeSom":
-                case "Đi muộn & Về sớm":
-                case "TuChoi":
-                case "Từ chối":
-                    style.BackColor = RoseSoft;
-                    style.ForeColor = RoseText;
-                    style.SelectionBackColor = RoseSoft;
-                    style.SelectionForeColor = RoseText;
-                    style.Font = FontSmallBold;
-                    break;
-            }
+            var colors = StatusColors(rawStatus);
+            style.BackColor = style.SelectionBackColor = colors.Background;
+            style.ForeColor = style.SelectionForeColor = colors.Text;
+            style.Font = FontSmallBold;
         }
 
         public static void ApplyDpiPolish(Form form)

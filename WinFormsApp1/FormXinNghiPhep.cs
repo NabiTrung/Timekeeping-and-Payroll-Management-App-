@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using static QuanLyChamCong.UI.UitLayout;
 
 namespace QuanLyChamCong
 {
@@ -46,296 +47,41 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = $"Xin nghỉ phép & Quỹ ngày phép — {_tenNV} ({_maNV})";
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1060, 640);
-            MinimumSize = new Size(940, 560);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
+            var body = Workspace(this, "Nghỉ phép", $"{_tenNV}  ·  {_maNV}", 1100, 654, 892, 568);
+            var badge = new PictureBox { Image = UitStyle.Art("stat-paid"), SizeMode = PictureBoxSizeMode.Zoom };
+            _lblLeaveBalance = UitStyle.Label("Đang tải số ngày phép…", UitStyle.Value, UiTheme.EmeraldText);
+            _lblAccrualNote = UitStyle.Label("Mỗi tháng bạn được cộng 1 ngày phép có lương.", UiTheme.FontSmall, UitStyle.Muted);
+            var balance = new Panel { BackColor = Color.White };
+            Arrange(balance, false, 0, 0, (_lblLeaveBalance, 26), (_lblAccrualNote, -1));
+            var refresh = Secondary("Tải lại", "refresh", async (_, _) => await TaiDuLieuAsync());
+            var overview = Sheet(14, 0, (Row(14, (badge, 42), (balance, -1), (refresh, 116)), -1));
 
-            // Header
-            var header = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 78,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(20, 10, 20, 10)
-            };
-
-            var headerGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110F));
-            headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var titleStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "XIN NGHỈ PHÉP & THEO DÕI QUỸ NGÀY PHÉP",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13.5F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            }, 0, 0);
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "Quy tắc: Mỗi tháng cộng +1.0 ngày phép có lương • Phân biệt Nghỉ có lương (trừ quỹ phép) và Nghỉ không lương",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            }, 0, 1);
-
-            var closeWrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(8, 6, 0, 6) };
-            var btnDong = new ModernButton
-            {
-                Text = "Đóng",
-                Dock = DockStyle.Fill,
-                BaseColor = Color.FromArgb(51, 65, 85),
-                HoverColor = UiTheme.RoseDark
-            };
-            btnDong.Click += (_, _) => Close();
-            closeWrap.Controls.Add(btnDong);
-
-            headerGrid.Controls.Add(titleStack, 0, 0);
-            headerGrid.Controls.Add(closeWrap, 1, 0);
-            header.Controls.Add(headerGrid);
-
-            var body = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(18, 14, 18, 18),
-                BackColor = UiTheme.Canvas
-            };
-
-            // Top Leave Balance Card
-            var balanceCard = new RoundedPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 76,
-                AccentColor = UiTheme.Emerald,
-                Padding = new Padding(20, 10, 20, 10)
-            };
-
-            var balGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            balGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
-            balGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
-            balGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var balLeft = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
-            balLeft.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            balLeft.RowStyles.Add(new RowStyle(SizeType.Percent, 55F));
-            balLeft.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
-
-            _lblLeaveBalance = new Label
-            {
-                Text = "Số ngày phép có lương còn lại: 1.0 ngày",
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                ForeColor = UiTheme.EmeraldText,
-                Dock = DockStyle.Fill,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            };
-
-            _lblAccrualNote = new Label
-            {
-                Text = "Hệ thống tự động cộng +1.0 ngày phép mỗi tháng (không cộng trùng trong cùng tháng).",
-                Font = UiTheme.FontSmall,
-                ForeColor = UiTheme.TextSecondary,
-                Dock = DockStyle.Fill,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            };
-
-            balLeft.Controls.Add(_lblLeaveBalance, 0, 0);
-            balLeft.Controls.Add(_lblAccrualNote, 0, 1);
-
-            var balRight = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 6, 0, 0)
-            };
-            var btnRefresh = new ModernButton
-            {
-                Text = "⟳  Tải lại dữ liệu",
-                Size = new Size(155, 38),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark,
-                Font = UiTheme.FontSmallBold
-            };
-            btnRefresh.Click += async (_, _) => await TaiDuLieuAsync();
-            balRight.Controls.Add(btnRefresh);
-
-            balGrid.Controls.Add(balLeft, 0, 0);
-            balGrid.Controls.Add(balRight, 1, 0);
-            balanceCard.Controls.Add(balGrid);
-
-            var spacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = UiTheme.Canvas };
-
-            // Split: Left Create Form (38%) + Right History Grid (62%)
-            var split = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var leftCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 12, 0),
-                Padding = new Padding(18)
-            };
-
-            leftCard.Controls.Add(new Label
-            {
-                Text = "TẠO ĐƠN XIN NGHỈ MỚI",
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary,
-                AutoSize = true,
-                Location = new Point(18, 16)
-            });
-
-            int y = 52;
-            leftCard.Controls.Add(new Label { Text = "Ngày xin nghỉ", Font = UiTheme.FontSmallBold, Location = new Point(18, y), AutoSize = true });
-            _dtpNgayNghi = new DateTimePicker
-            {
-                Format = DateTimePickerFormat.Custom,
-                CustomFormat = "dd/MM/yyyy",
-                Location = new Point(18, y + 22),
-                Size = new Size(340, 29),
-                Font = UiTheme.FontBody,
-                Value = DateTime.Today
-            };
-            leftCard.Controls.Add(_dtpNgayNghi);
-            y += 64;
-
-            leftCard.Controls.Add(new Label { Text = "Thời lượng nghỉ", Font = UiTheme.FontSmallBold, Location = new Point(18, y), AutoSize = true });
-            _cboThoiLuong = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(18, y + 22),
-                Size = new Size(340, 30),
-                Font = UiTheme.FontBody
-            };
-            _cboThoiLuong.Items.Add(new OptionItem("CaNgay", "Cả ngày (1.0 ngày — 08:00 đến 17:00)"));
-            _cboThoiLuong.Items.Add(new OptionItem("NuaNgaySang", "Nửa ngày — Buổi sáng (0.5 ngày — làm chiều)"));
-            _cboThoiLuong.Items.Add(new OptionItem("NuaNgayChieu", "Nửa ngày — Buổi chiều (0.5 ngày — làm sáng)"));
-            _cboThoiLuong.SelectedIndex = 0;
-            leftCard.Controls.Add(_cboThoiLuong);
-            y += 66;
-
-            leftCard.Controls.Add(new Label { Text = "Loại nghỉ phép (Tính công & Trừ phép)", Font = UiTheme.FontSmallBold, Location = new Point(18, y), AutoSize = true });
-            _cboLoaiNghi = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Location = new Point(18, y + 22),
-                Size = new Size(340, 30),
-                Font = UiTheme.FontBody
-            };
-            _cboLoaiNghi.Items.Add(new OptionItem("CoLuong", "Nghỉ có lương (Trừ quỹ phép, hưởng đủ lương)"));
-            _cboLoaiNghi.Items.Add(new OptionItem("KhongLuong", "Nghỉ không lương (Không trừ phép, không tính công)"));
-            _cboLoaiNghi.SelectedIndex = 0;
-            leftCard.Controls.Add(_cboLoaiNghi);
-            y += 66;
-
-            leftCard.Controls.Add(new Label { Text = "Lý do xin nghỉ *", Font = UiTheme.FontSmallBold, Location = new Point(18, y), AutoSize = true });
-            _txtLyDo = new TextBox
-            {
-                Location = new Point(18, y + 22),
-                Size = new Size(340, 72),
-                Multiline = true,
-                Font = UiTheme.FontBody,
-                PlaceholderText = "Nhập rõ lý do xin nghỉ phép..."
-            };
-            leftCard.Controls.Add(_txtLyDo);
-            y += 108;
-
-            _btnGuiDon = new ModernButton
-            {
-                Text = "✓  Gửi đơn xin nghỉ tới Admin",
-                Location = new Point(18, y),
-                Size = new Size(340, 42),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark
-            };
-            _btnGuiDon.Click += BtnGuiDon_Click;
-            leftCard.Controls.Add(_btnGuiDon);
-
-            // Right card: Leave History
-            var rightCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(16)
-            };
-
-            rightCard.Controls.Add(new Label
-            {
-                Text = "LỊCH SỬ ĐƠN XIN NGHỈ & TRẠNG THÁI DUYỆT",
-                Dock = DockStyle.Top,
-                Height = 28,
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary
-            });
-
-            _dgvDon = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvDon);
+            _dtpNgayNghi = Day(DateTime.Today);
+            _cboThoiLuong = Choices(
+                new OptionItem("CaNgay", "Cả ngày"),
+                new OptionItem("NuaNgaySang", "Buổi sáng (0,5 ngày)"),
+                new OptionItem("NuaNgayChieu", "Buổi chiều (0,5 ngày)"));
+            _cboLoaiNghi = Choices(
+                new OptionItem("CoLuong", "Có lương · Trừ vào ngày phép"),
+                new OptionItem("KhongLuong", "Không lương · Không trừ phép"));
+            _txtLyDo = Notes("Nhập lý do xin nghỉ phép");
+            _btnGuiDon = Primary("Gửi đơn nghỉ phép", "send", BtnGuiDon_Click);
+            var create = Sheet(18, 11,
+                (Heading("Đơn nghỉ phép mới"), 28),
+                (Row(10, (Editor("Ngày nghỉ", _dtpNgayNghi), 149), (Editor("Thời lượng", _cboThoiLuong), -1)), 64),
+                (Editor("Loại nghỉ phép", _cboLoaiNghi), 64),
+                (Editor("Lý do nghỉ (bắt buộc)", _txtLyDo), -1),
+                (_btnGuiDon, 44));
+            _dgvDon = Grid("Lịch sử nghỉ phép");
             _dgvDon.CellFormatting += DgvDon_CellFormatting;
-            rightCard.Controls.Add(_dgvDon);
-            _dgvDon.BringToFront();
-
-            split.Controls.Add(leftCard, 0, 0);
-            split.Controls.Add(rightCard, 1, 0);
-
-            body.Controls.Add(split);
-            body.Controls.Add(spacer);
-            body.Controls.Add(balanceCard);
-
-            Controls.Add(body);
-            Controls.Add(header);
-
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+            var history = Sheet(18, 11, (Heading("Đơn đã gửi"), 28), (_dgvDon, -1));
+            var content = Split(true, 14, (create, 402), (history, -1));
+            Arrange(body, false, 0, 14, (overview, 76), (content, -1));
+            UitStyle.FinishLayout(this);
         }
 
         private async void FormXinNghiPhep_Load(object? sender, EventArgs e)
         {
-            UiTheme.ApplyDpiPolish(this);
             if (!string.IsNullOrWhiteSpace(_sessionToken))
                 await TaiDuLieuAsync();
         }
@@ -354,10 +100,10 @@ namespace QuanLyChamCong
         private void BindData(MyLeaveDataResponseDto data)
         {
             _soNgayPhepConLai = data.SoNgayPhepConLai;
-            _lblLeaveBalance.Text = $"Số ngày phép có lương còn lại: {data.SoNgayPhepConLai:0.0} ngày";
+            _lblLeaveBalance.Text = $"Còn {data.SoNgayPhepConLai:0.0} ngày phép có lương";
             _lblLeaveBalance.ForeColor = data.SoNgayPhepConLai > 0m ? UiTheme.EmeraldText : UiTheme.AmberText;
             if (!string.IsNullOrWhiteSpace(data.ThangCongPhepGanNhat))
-                _lblAccrualNote.Text = $"Đã đồng bộ cộng phép tự động (+1.0/tháng) tới kỳ {data.ThangCongPhepGanNhat}.";
+                _lblAccrualNote.Text = $"Mỗi tháng cộng 1 ngày phép   ·   Đã cập nhật đến tháng {data.ThangCongPhepGanNhat}.";
 
             var dt = new DataTable();
             dt.Columns.Add("Ngày nghỉ");
@@ -381,6 +127,7 @@ namespace QuanLyChamCong
             }
 
             _dgvDon.DataSource = dt;
+            if (_dgvDon.Columns.Contains("Trạng thái")) _dgvDon.Columns["Trạng thái"]!.DisplayIndex = 1;
         }
 
         private void DgvDon_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)

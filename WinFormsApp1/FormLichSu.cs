@@ -13,6 +13,8 @@ using LiveChartsCore.SkiaSharpView.WinForms;
 using QuanLyChamCong.Models;
 using QuanLyChamCong.Services;
 using QuanLyChamCong.UI;
+using System.Globalization;
+using static QuanLyChamCong.UI.UitLayout;
 using SkiaSharp;
 
 namespace QuanLyChamCong
@@ -93,512 +95,103 @@ namespace QuanLyChamCong
 
         private void InitializeLayout()
         {
-            SuspendLayout();
-            Text = $"Phiếu lương hằng ngày & Lịch sử — {TenNV} ({MaNV})";
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1240, 740);
-            MinimumSize = new Size(1040, 640);
-            BackColor = UiTheme.Canvas;
-            Font = UiTheme.FontBody;
-
-            // Header Navy
-            var topBar = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 78,
-                BackColor = UiTheme.Navy,
-                Padding = new Padding(20, 10, 20, 10)
-            };
-
-            var topGrid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 106F));
-            topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var titleStack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            titleStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 54F));
-            titleStack.RowStyles.Add(new RowStyle(SizeType.Percent, 46F));
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = $"PHIẾU LƯƠNG HẰNG NGÀY & CHU KỲ NGÀY 25 — {TenNV.ToUpperInvariant()} ({MaNV})",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.BottomLeft
-            }, 0, 0);
-
-            titleStack.Controls.Add(new Label
-            {
-                Text = "Chu kỳ lương 26 tháng trước → 25 tháng này • Chốt tự động ngày 25 • Theo dõi tăng ca OT & vết chỉnh sửa công",
-                ForeColor = Color.FromArgb(148, 163, 184),
-                Font = UiTheme.FontSmall,
-                Dock = DockStyle.Fill,
-                AutoEllipsis = true,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.TopLeft
-            }, 0, 1);
-
-            var closeWrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(8, 6, 0, 6) };
-            var btnDong = new ModernButton
-            {
-                Text = "Đóng",
-                Dock = DockStyle.Fill,
-                BaseColor = Color.FromArgb(51, 65, 85),
-                HoverColor = UiTheme.RoseDark
-            };
-            btnDong.Click += (_, _) => Close();
-            closeWrap.Controls.Add(btnDong);
-
-            topGrid.Controls.Add(titleStack, 0, 0);
-            topGrid.Controls.Add(closeWrap, 1, 0);
-            topBar.Controls.Add(topGrid);
-
-            var tabs = new TabControl
-            {
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-                Padding = new Point(14, 6)
-            };
-
-            var tabCurrent = new TabPage("  💰 Phiếu lương hôm nay & Kỳ hiện tại  ") { BackColor = UiTheme.Canvas, Padding = new Padding(14) };
-            var tabClosedHistory = new TabPage("  📜 Lịch sử phiếu lương đã chốt (Ngày 25)  ") { BackColor = UiTheme.Canvas, Padding = new Padding(14) };
-            var tabOtAndAudit = new TabPage("  ⏱ Tăng ca (OT) & Vết sửa công  ") { BackColor = UiTheme.Canvas, Padding = new Padding(14) };
-
-            BuildCurrentPayrollTab(tabCurrent);
-            BuildClosedSlipsTab(tabClosedHistory);
-            BuildOtAndAuditTab(tabOtAndAudit);
-
-            tabs.TabPages.Add(tabCurrent);
-            tabs.TabPages.Add(tabClosedHistory);
-            tabs.TabPages.Add(tabOtAndAudit);
-
-            Controls.Add(tabs);
-            Controls.Add(topBar);
-
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ResumeLayout(false);
-            PerformLayout();
+            var body = Workspace(this, "Lương và lịch sử", $"{TenNV}  ·  {MaNV}", 1240, 756, 986, 666);
+            Sections(this, body,
+                ("Thu nhập và chấm công", "receipt", BuildCurrentPayrollTab()),
+                ("Phiếu lương đã chốt", "archive", BuildClosedSlipsTab()),
+                ("Tăng ca và sửa công", "audit", BuildOtAndAuditTab()));
+            UitStyle.FinishLayout(this);
         }
 
-        private void BuildCurrentPayrollTab(TabPage tab)
+        private Panel BuildCurrentPayrollTab()
         {
-            (int defMonth, int defYear) = PayrollCalculator.GetCurrentPayrollPeriod(DateTime.Today);
-
-            // Top Filter Card
-            var filterCard = new RoundedPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 60,
-                Padding = new Padding(14, 10, 14, 10)
-            };
-
-            var filterFlow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
-                BackColor = Color.Transparent
-            };
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = "Kỳ lương tháng:",
-                AutoSize = true,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                Margin = new Padding(0, 10, 6, 0)
-            });
-
-            _cboThang = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 76,
-                Font = UiTheme.FontBody,
-                Margin = new Padding(0, 5, 10, 0)
-            };
-            for (int m = 1; m <= 12; m++) _cboThang.Items.Add(m);
-            _cboThang.SelectedItem = defMonth;
-            _cboThang.SelectedIndexChanged += async (_, _) =>
-            {
-                UpdateCycleLabel();
-                if (!_isInitializing && !string.IsNullOrWhiteSpace(SessionToken))
-                    await TaiDuLieuAsync();
-            };
-            filterFlow.Controls.Add(_cboThang);
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = "Năm:",
-                AutoSize = true,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextPrimary,
-                Margin = new Padding(0, 10, 6, 0)
-            });
-
-            _cboNam = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 86,
-                Font = UiTheme.FontBody,
-                Margin = new Padding(0, 5, 12, 0)
-            };
-            for (int y = DateTime.Today.Year - 2; y <= DateTime.Today.Year + 1; y++) _cboNam.Items.Add(y);
-            _cboNam.SelectedItem = defYear;
-            _cboNam.SelectedIndexChanged += async (_, _) =>
-            {
-                UpdateCycleLabel();
-                if (!_isInitializing && !string.IsNullOrWhiteSpace(SessionToken))
-                    await TaiDuLieuAsync();
-            };
-            filterFlow.Controls.Add(_cboNam);
-
-            _lblCycleRange = new Label
-            {
-                Text = "",
-                AutoSize = true,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.Primary,
-                Margin = new Padding(0, 10, 16, 0)
-            };
+            var period = Period(out _cboThang, out _cboNam);
+            _lblCycleRange = UitStyle.Label("", UiTheme.FontSmallBold, UitStyle.DeepBlue);
             UpdateCycleLabel();
-            filterFlow.Controls.Add(_lblCycleRange);
-
-            _btnTaiDuLieu = new ModernButton
+            async void PeriodChanged(object? sender, EventArgs args)
             {
-                Text = "⟳  Tải dữ liệu",
-                Size = new Size(130, 36),
-                BaseColor = UiTheme.Primary,
-                HoverColor = UiTheme.PrimaryDark,
-                Font = UiTheme.FontSmallBold,
-                Margin = new Padding(0, 1, 8, 0)
-            };
-            _btnTaiDuLieu.Click += async (_, _) => await TaiDuLieuAsync();
-            filterFlow.Controls.Add(_btnTaiDuLieu);
+                UpdateCycleLabel();
+                if (!_isInitializing && !string.IsNullOrWhiteSpace(SessionToken))
+                    await TaiDuLieuAsync();
+            }
+            _cboThang.SelectedIndexChanged += PeriodChanged;
+            _cboNam.SelectedIndexChanged += PeriodChanged;
+            _btnTaiDuLieu = Secondary("Tải lại", "refresh", async (_, _) => await TaiDuLieuAsync());
+            _btnChotLuong = Primary("Chốt lương", "ok", BtnChotLuong_Click);
+            _btnXuatExcel = Secondary("Xuất Excel", "download", btnXuatExcel_Click);
+            bool admin = string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase);
+            _btnChotLuong.Visible = admin;
+            var top = admin
+                ? Row(10, (period, 290), (_lblCycleRange, -1), (_btnTaiDuLieu, 114), (_btnXuatExcel, 138), (_btnChotLuong, 145))
+                : Row(10, (period, 290), (_lblCycleRange, -1), (_btnTaiDuLieu, 114), (_btnXuatExcel, 138));
 
-            _btnChotLuong = new ModernButton
-            {
-                Text = "✓  Chốt kỳ SQL",
-                Size = new Size(135, 36),
-                BaseColor = UiTheme.Emerald,
-                HoverColor = UiTheme.EmeraldDark,
-                Font = UiTheme.FontSmallBold,
-                Margin = new Padding(0, 1, 8, 0),
-                Visible = string.Equals(ChucVu, "Admin", StringComparison.OrdinalIgnoreCase)
-            };
-            _btnChotLuong.Click += BtnChotLuong_Click;
-            filterFlow.Controls.Add(_btnChotLuong);
+            var today = Earnings("Hôm nay", UiTheme.EmeraldText, out _lblTodayHeader, out _lblTodayTotal,
+                out _pillTodayState, out var dayValues,
+                "Giờ làm hoặc nghỉ phép", "Công ghi nhận", "Lương ngày công", "Tăng ca", "Trừ đi muộn, về sớm");
+            _lblTodayTime = dayValues[0];
+            _lblTodayCredit = dayValues[1];
+            _lblTodayBase = dayValues[2];
+            _lblTodayOt = dayValues[3];
+            _lblTodayDeduct = dayValues[4];
 
-            _btnXuatExcel = new ModernButton
-            {
-                Text = "⬇  Xuất Excel (.xlsx)",
-                Size = new Size(160, 36),
-                BaseColor = UiTheme.Violet,
-                HoverColor = Color.FromArgb(109, 40, 217),
-                Font = UiTheme.FontSmallBold,
-                Margin = new Padding(0, 1, 0, 0)
-            };
-            _btnXuatExcel.Click += btnXuatExcel_Click;
-            filterFlow.Controls.Add(_btnXuatExcel);
+            var month = Earnings("Thực lĩnh trong kỳ", UitStyle.Blue, out _lblMonthHeader, out _lblMonthTotal,
+                out _pillSlipStatus, out var periodValues,
+                "Lương tháng / ngày", "Công làm + phép hưởng lương", "Nghỉ không lương", "Tăng ca", "Trừ đi muộn, về sớm");
+            _lblMonthBase = periodValues[0];
+            _lblMonthWork = periodValues[1];
+            _lblMonthLeave = periodValues[2];
+            _lblMonthOt = periodValues[3];
+            _lblMonthDeduct = periodValues[4];
 
-            filterCard.Controls.Add(filterFlow);
-
-            // 2 Prominent Hero Highlight Cards
-            var heroSplit = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 205,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            heroSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            heroSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            heroSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            // Card 1: Số tiền kiếm được hôm nay
-            var todayCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                AccentColor = UiTheme.Emerald,
-                Margin = new Padding(0, 0, 10, 0),
-                Padding = new Padding(18, 12, 16, 10)
-            };
-            todayCard.Controls.Add(BuildHeroContent(
-                out _lblTodayHeader,
-                $"SỐ TIỀN KIẾM ĐƯỢC HÔM NAY ({DateTime.Today:dd/MM/yyyy})",
-                out _lblTodayTotal,
-                UiTheme.EmeraldText,
-                out _pillTodayState,
-                "Hôm nay",
-                UiTheme.InfoSoft,
-                UiTheme.InfoText,
-                new[]
-                {
-                    ("Giờ vào / ra & Phép:", "--:-- / --:--"),
-                    ("Công ghi nhận hôm nay:", "0.0 công"),
-                    ("Lương công hôm nay:", "0 đ"),
-                    ("Tăng ca (OT) hôm nay:", "+0 đ"),
-                    ("Trừ đi muộn / về sớm:", "-0 đ (0 phút)")
-                },
-                out Label[] todayRows));
-            _lblTodayTime = todayRows[0];
-            _lblTodayCredit = todayRows[1];
-            _lblTodayBase = todayRows[2];
-            _lblTodayOt = todayRows[3];
-            _lblTodayDeduct = todayRows[4];
-
-            // Card 2: Số tiền kiếm được tháng này (Kỳ 26->25)
-            var monthCard = new RoundedPanel
-            {
-                Dock = DockStyle.Fill,
-                AccentColor = UiTheme.Violet,
-                Margin = new Padding(0),
-                Padding = new Padding(18, 12, 16, 10)
-            };
-            monthCard.Controls.Add(BuildHeroContent(
-                out _lblMonthHeader,
-                "SỐ TIỀN KIẾM ĐƯỢC THÁNG NÀY (KỲ 26 → 25)",
-                out _lblMonthTotal,
-                UiTheme.Violet,
-                out _pillSlipStatus,
-                "Tạm tính",
-                UiTheme.InfoSoft,
-                UiTheme.InfoText,
-                new[]
-                {
-                    ("Lương CB / Đơn giá ngày:", "0 đ / 0 đ"),
-                    ("Công làm + Phép có lương:", "0.0 + 0.0 / 26"),
-                    ("Nghỉ không lương:", "0.0 ngày"),
-                    ("Tổng giờ & Tiền tăng ca (OT):", "0.0h (+0 đ)"),
-                    ("Tổng trừ muộn / về sớm:", "-0 đ (0 phút)")
-                },
-                out Label[] monthRows));
-            _lblMonthBase = monthRows[0];
-            _lblMonthWork = monthRows[1];
-            _lblMonthLeave = monthRows[2];
-            _lblMonthOt = monthRows[3];
-            _lblMonthDeduct = monthRows[4];
-
-            heroSplit.Controls.Add(todayCard, 0, 0);
-            heroSplit.Controls.Add(monthCard, 1, 0);
-
-            // Bottom split: Attendance Grid (left 58%) + Chart (right 42%)
-            var bottomSplit = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = Color.Transparent
-            };
-            bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58F));
-            bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42F));
-            bottomSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var gridCard = new RoundedPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0), Padding = new Padding(14) };
-            _dgvLichSu = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvLichSu);
+            _dgvLichSu = Grid("Lịch sử chấm công trong kỳ");
             _dgvLichSu.CellFormatting += DgvLichSu_CellFormatting;
             _dgvLichSu.CellDoubleClick += DgvLichSu_CellDoubleClick;
-            gridCard.Controls.Add(_dgvLichSu);
-            gridCard.Controls.Add(new Label { Text = "BẢNG CHI TIẾT CHẤM CÔNG TRONG KỲ", Dock = DockStyle.Top, Height = 26, Font = UiTheme.FontSection, ForeColor = UiTheme.TextPrimary });
-
-            var chartCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(14) };
-            _chartChamCong = new CartesianChart { Dock = DockStyle.Fill, BackColor = UiTheme.Surface };
-            UpdateChartSeries(0, 0, 0);
-            chartCard.Controls.Add(_chartChamCong);
-            chartCard.Controls.Add(new Label { Text = "BIỂU ĐỒ CHẤM CÔNG TRONG KỲ", Dock = DockStyle.Top, Height = 26, Font = UiTheme.FontSection, ForeColor = UiTheme.TextPrimary });
-
-            bottomSplit.Controls.Add(gridCard, 0, 0);
-            bottomSplit.Controls.Add(chartCard, 1, 0);
-
-            tab.Controls.Add(bottomSplit);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(heroSplit);
-            tab.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10 });
-            tab.Controls.Add(filterCard);
+            var tableHeader = Row(10, (Heading("Chi tiết chấm công"), -1),
+                (UitStyle.Label("Nhấp đúp vào dòng để xem ảnh", UiTheme.FontSmall, UitStyle.Muted, ContentAlignment.MiddleRight), 214));
+            var details = Sheet(14, 7, (tableHeader, 24), (_dgvLichSu, -1));
+            _chartChamCong = new CartesianChart { BackColor = Color.White };
+            var chart = Sheet(14, 7, (Heading("Thống kê trong kỳ"), 24), (_chartChamCong, -1));
+            return Split(false, 12, (Sheet(12, 0, (top, -1)), 64),
+                (Split(true, 14, (today, -1), (month, -1)), 212),
+                (Split(true, 14, (details, -69), (chart, -31)), -1));
         }
 
-        private static Control BuildHeroContent(
-            out Label lblTitle,
-            string titleText,
-            out Label lblBigTotal,
-            Color totalColor,
-            out StatusPillLabel pill,
-            string initialPillText,
-            Color pillBg,
-            Color pillFg,
-            (string Key, string Val)[] rows,
-            out Label[] valueLabels)
+        private static Panel Earnings(string title, Color accent, out Label header, out Label total,
+            out StatusPillLabel state, out Label[] values, params string[] fields)
         {
-            var container = new TableLayoutPanel
+            header = UitStyle.Label(title, UiTheme.FontBodyBold, UitStyle.Ink);
+            total = UitStyle.Label("—", FontHeroMoney, accent);
+            state = new StatusPillLabel();
+            state.SetState("Chưa có dữ liệu", UitStyle.Canvas, UitStyle.Muted);
+            var rows = new List<(Control, int)>
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 3,
-                BackColor = Color.Transparent
+                (Row(8, (header, -1), (state, 158)), 26),
+                (total, 35),
+                (Rule(), 1)
             };
-            container.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            container.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
-            container.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-            container.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            var headRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
-            headRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            headRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 138F));
-            headRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-            lblTitle = new Label
+            values = new Label[fields.Length];
+            for (int i = 0; i < fields.Length; i++)
             {
-                Text = titleText,
-                Font = UiTheme.FontSmallBold,
-                ForeColor = UiTheme.TextSecondary,
-                Dock = DockStyle.Fill,
-                UseMnemonic = false,
-                AutoEllipsis = true,
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-
-            pill = new StatusPillLabel { Dock = DockStyle.Fill, Margin = new Padding(4, 1, 0, 1) };
-            pill.SetState(initialPillText, pillBg, pillFg);
-
-            headRow.Controls.Add(lblTitle, 0, 0);
-            headRow.Controls.Add(pill, 1, 0);
-
-            lblBigTotal = new Label
-            {
-                Text = "0 đ",
-                Font = FontHeroMoney,
-                ForeColor = totalColor,
-                Dock = DockStyle.Fill,
-                UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-
-            var tbl = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = rows.Length,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 4, 0, 0)
-            };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48F));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52F));
-
-            valueLabels = new Label[rows.Length];
-            for (int i = 0; i < rows.Length; i++)
-            {
-                tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 100F / rows.Length));
-                tbl.Controls.Add(new Label
-                {
-                    Text = rows[i].Key,
-                    Font = UiTheme.FontSmall,
-                    ForeColor = UiTheme.TextSecondary,
-                    Dock = DockStyle.Fill,
-                    UseMnemonic = false,
-                    TextAlign = ContentAlignment.MiddleLeft
-                }, 0, i);
-
-                var lblV = new Label
-                {
-                    Text = rows[i].Val,
-                    Font = UiTheme.FontSmallBold,
-                    ForeColor = UiTheme.TextPrimary,
-                    Dock = DockStyle.Fill,
-                    UseMnemonic = false,
-                    AutoEllipsis = true,
-                    TextAlign = ContentAlignment.MiddleRight
-                };
-                valueLabels[i] = lblV;
-                tbl.Controls.Add(lblV, 1, i);
+                var key = UitStyle.Label(fields[i], UiTheme.FontSmall, UitStyle.Muted);
+                values[i] = UitStyle.Label("—", UiTheme.FontSmallBold, UitStyle.Ink, ContentAlignment.MiddleRight);
+                rows.Add((Row(6, (key, -43), (values[i], -57)), -1));
             }
-
-            container.Controls.Add(headRow, 0, 0);
-            container.Controls.Add(lblBigTotal, 0, 1);
-            container.Controls.Add(tbl, 0, 2);
-            return container;
+            return Sheet(14, 3, rows.ToArray());
         }
 
-        private void BuildClosedSlipsTab(TabPage tab)
+        private Panel BuildClosedSlipsTab()
         {
-            var card = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
-            card.Controls.Add(new Label
-            {
-                Text = "LỊCH SỬ PHIẾU LƯƠNG ĐÃ CHỐT CÁC KỲ TRƯỚC (TỰ ĐỘNG CHỐT NGÀY 25 HẰNG THÁNG)",
-                Dock = DockStyle.Top,
-                Height = 28,
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary
-            });
-
-            _dgvClosedSlips = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvClosedSlips);
-            card.Controls.Add(_dgvClosedSlips);
-            _dgvClosedSlips.BringToFront();
-            tab.Controls.Add(card);
+            _dgvClosedSlips = Grid("Phiếu lương đã chốt");
+            return Sheet(18, 12, (Heading("Lịch sử phiếu lương đã chốt"), 30), (_dgvClosedSlips, -1));
         }
 
-        private void BuildOtAndAuditTab(TabPage tab)
+        private Panel BuildOtAndAuditTab()
         {
-            var split = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = Color.Transparent
-            };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 48F));
-            split.RowStyles.Add(new RowStyle(SizeType.Percent, 52F));
-
-            var otCard = new RoundedPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12), Padding = new Padding(16) };
-            otCard.Controls.Add(new Label
-            {
-                Text = "LỊCH TĂNG CA (OT) ĐƯỢC ADMIN PHÂN CÔNG",
-                Dock = DockStyle.Top,
-                Height = 28,
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary
-            });
-            _dgvMyOvertime = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvMyOvertime);
-            otCard.Controls.Add(_dgvMyOvertime);
-            _dgvMyOvertime.BringToFront();
-
-            var auditCard = new RoundedPanel { Dock = DockStyle.Fill, Padding = new Padding(16) };
-            auditCard.Controls.Add(new Label
-            {
-                Text = "NHẬT KÝ CHỈNH SỬA CÔNG (ATTENDANCE AUDIT LOG) — MINH BẠCH ĐỐI SOÁT LƯƠNG",
-                Dock = DockStyle.Top,
-                Height = 28,
-                Font = UiTheme.FontSection,
-                ForeColor = UiTheme.TextPrimary
-            });
-            _dgvMyAuditLogs = new DataGridView { Dock = DockStyle.Fill };
-            UiTheme.StyleDataGridView(_dgvMyAuditLogs);
-            auditCard.Controls.Add(_dgvMyAuditLogs);
-            _dgvMyAuditLogs.BringToFront();
-
-            split.Controls.Add(otCard, 0, 0);
-            split.Controls.Add(auditCard, 0, 1);
-            tab.Controls.Add(split);
+            _dgvMyOvertime = Grid("Lịch tăng ca");
+            _dgvMyAuditLogs = Grid("Nhật ký chỉnh sửa công");
+            return Split(false, 14,
+                (Sheet(16, 10, (Heading("Lịch tăng ca được phân công"), 28), (_dgvMyOvertime, -1)), -1),
+                (Sheet(16, 10, (Heading("Nhật ký chỉnh sửa công"), 28), (_dgvMyAuditLogs, -1)), -1));
         }
 
         private void UpdateCycleLabel()
@@ -613,7 +206,6 @@ namespace QuanLyChamCong
 
         private async void FormLichSu_Load(object? sender, EventArgs e)
         {
-            UiTheme.ApplyDpiPolish(this);
             _isInitializing = false;
 
             if (!string.IsNullOrWhiteSpace(SessionToken))
@@ -705,32 +297,30 @@ namespace QuanLyChamCong
             if (payroll != null)
             {
                 // Hero 2: Monthly cycle 26->25
-                string kyText = !string.IsNullOrWhiteSpace(payroll.KyLuongLabel)
-                    ? payroll.KyLuongLabel.ToUpperInvariant()
-                    : $"KỲ {payroll.Thang:00}/{payroll.Nam}";
-                _lblMonthHeader.Text = $"SỐ TIỀN KIẾM ĐƯỢC THÁNG NÀY ({kyText})";
+                _lblMonthHeader.Text = $"Thực lĩnh kỳ {payroll.Thang:00}/{payroll.Nam}";
                 _lblMonthTotal.Text = UiTheme.FormatVnd(payroll.ThucLinh);
                 _lblMonthBase.Text = $"{UiTheme.FormatVnd(payroll.MucLuongCoBan)} / {UiTheme.FormatVnd(payroll.DonGiaNgay)}";
                 _lblMonthWork.Text = $"{payroll.SoNgayCongLamViec:0.0} + {payroll.SoNgayNghiCoLuong:0.0} / {payroll.SoNgayCongChuan} công";
-                _lblMonthLeave.Text = $"{payroll.SoNgayNghiKhongLuong:0.0} ngày (không tính công)";
+                _lblMonthLeave.Text = $"{payroll.SoNgayNghiKhongLuong:0.0} ngày";
                 _lblMonthOt.Text = $"{payroll.GioTangCa:0.##}h (+{UiTheme.FormatVnd(payroll.TienTangCa)})";
-                _lblMonthDeduct.Text = $"-{UiTheme.FormatVnd(payroll.TienPhatDiMuon)} ({payroll.TongPhutDiMuonVeSom} phút)";
+                _lblMonthDeduct.Text = $"{UiTheme.FormatVnd(-payroll.TienPhatDiMuon)} ({payroll.TongPhutDiMuonVeSom} phút)";
 
                 if (payroll.DaChotLuong)
-                    _pillSlipStatus.SetState(payroll.IsAutoClosed ? "✓ Đã chốt ngày 25" : "✓ Đã chốt SQL", UiTheme.EmeraldSoft, UiTheme.EmeraldText);
+                    _pillSlipStatus.SetState(payroll.IsAutoClosed ? "Đã chốt ngày 25" : "Đã chốt", UiTheme.EmeraldSoft, UiTheme.EmeraldText);
                 else
-                    _pillSlipStatus.SetState("Tạm tính kỳ mở", UiTheme.InfoSoft, UiTheme.InfoText);
+                    _pillSlipStatus.SetState("Tạm tính", UiTheme.InfoSoft, UiTheme.InfoText);
 
                 // Hero 1: Today
                 DailyEarningsDto? d = payroll.HomNay;
                 if (d != null)
                 {
-                    _lblTodayHeader.Text = $"SỐ TIỀN KIẾM ĐƯỢC HÔM NAY ({d.Ngay})";
+                    _lblTodayHeader.Text = DateTime.TryParse(d.Ngay, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                        ? $"Thu nhập ngày {date:dd/MM/yyyy}" : $"Thu nhập ngày {d.Ngay}";
                     _lblTodayTotal.Text = UiTheme.FormatVnd(d.ThucNhanHomNay);
 
                     string timeDesc = d.DaCheckIn
                         ? $"{d.GioVao} → {(d.DaCheckOut ? d.GioRa : "Chưa ra")}"
-                        : "Chưa Check-In";
+                        : "Chưa vào ca";
                     if (!string.IsNullOrWhiteSpace(d.MoTaNghiPhep))
                         timeDesc = d.MoTaNghiPhep + (d.DaCheckIn ? $" ({timeDesc})" : "");
 
@@ -738,10 +328,13 @@ namespace QuanLyChamCong
                     _lblTodayCredit.Text = $"{d.SoCongHomNay:0.0} công";
                     _lblTodayBase.Text = UiTheme.FormatVnd(d.LuongCoBanHomNay);
                     _lblTodayOt.Text = $"{d.GioTangCa:0.##}h (+{UiTheme.FormatVnd(d.TienTangCaHomNay)})";
-                    _lblTodayDeduct.Text = $"-{UiTheme.FormatVnd(d.TienTruDiMuonVeSom)} ({d.PhutDiMuon + d.PhutVeSom} phút)";
+                    _lblTodayDeduct.Text = $"{UiTheme.FormatVnd(-d.TienTruDiMuonVeSom)} ({d.PhutDiMuon + d.PhutVeSom} phút)";
 
                     if (d.DaCheckOut || d.SoCongHomNay >= 1.0m)
-                        _pillTodayState.SetState(UiTheme.FormatStatusVietnamese(d.TrangThai), UiTheme.EmeraldSoft, UiTheme.EmeraldText);
+                    {
+                        var colors = UiTheme.StatusColors(d.TrangThai);
+                        _pillTodayState.SetState(UiTheme.FormatStatusVietnamese(d.TrangThai), colors.Background, colors.Text);
+                    }
                     else if (d.DaCheckIn)
                         _pillTodayState.SetState("Đang làm việc", UiTheme.InfoSoft, UiTheme.InfoText);
                     else
@@ -774,12 +367,13 @@ namespace QuanLyChamCong
                     $"{p.SoNgayNghiCoLuong:0.0}",
                     $"{p.SoNgayNghiKhongLuong:0.0}",
                     $"{p.GioTangCa:0.##}h",
-                    $"-{UiTheme.FormatVnd(p.TienPhatDiMuon)}",
+                    UiTheme.FormatVnd(-p.TienPhatDiMuon),
                     UiTheme.FormatVnd(p.ThucLinh),
                     p.NgayTinhLuong ?? "");
             }
 
             _dgvClosedSlips.DataSource = dt;
+            if (_dgvClosedSlips.Columns.Contains("Thực lĩnh")) _dgvClosedSlips.Columns["Thực lĩnh"]!.DisplayIndex = 1;
         }
 
         private void BindOtAndAudit(List<OvertimeDto> ots, List<AttendanceEditLogDto> audits)
@@ -826,8 +420,8 @@ namespace QuanLyChamCong
                 {
                     Name = "Số ngày",
                     Values = new[] { dungGio, diMuon, chuaOut },
-                    Fill = new SolidColorPaint(new SKColor(37, 99, 235)),
-                    DataLabelsPaint = new SolidColorPaint(new SKColor(15, 23, 42)),
+                    Fill = new SolidColorPaint(new SKColor(22, 87, 181)),
+                    DataLabelsPaint = new SolidColorPaint(new SKColor(20, 43, 76)),
                     DataLabelsSize = 14
                 }
             };
@@ -836,7 +430,7 @@ namespace QuanLyChamCong
             {
                 new Axis
                 {
-                    Labels = new[] { "Đúng giờ", "Muộn / Về sớm", "Chưa Check-Out" },
+                    Labels = new[] { "Đúng giờ", "Muộn / sớm", "Chưa ra ca" },
                     LabelsPaint = new SolidColorPaint(new SKColor(71, 85, 105)),
                     TextSize = 11
                 }
@@ -859,6 +453,15 @@ namespace QuanLyChamCong
             if (e.RowIndex < 0 || e.ColumnIndex < 0)
                 return;
 
+            if (_dgvLichSu.Columns[e.ColumnIndex].Name == "Ảnh Check-In")
+            {
+                bool hasPhoto = !string.IsNullOrWhiteSpace(e.Value?.ToString());
+                e.Value = hasPhoto ? "Xem ảnh" : "—";
+                if (hasPhoto && e.CellStyle != null) e.CellStyle.ForeColor = UitStyle.Blue;
+                e.FormattingApplied = true;
+                return;
+            }
+
             if (_dgvLichSu.Columns[e.ColumnIndex].Name == "Trạng thái" && e.Value != null)
             {
                 string raw = e.Value.ToString() ?? "";
@@ -873,7 +476,9 @@ namespace QuanLyChamCong
             if (e.RowIndex < 0 || e.RowIndex >= _currentHistory.Count)
                 return;
 
-            string? path = _currentHistory[e.RowIndex].AnhCheckIn;
+            // The displayed order may differ from the response after sorting a column.
+            var row = _dgvLichSu.Rows[e.RowIndex];
+            string? path = row.Cells["Ảnh Check-In"].Value?.ToString();
             if (string.IsNullOrWhiteSpace(path))
                 return;
 
@@ -899,14 +504,16 @@ namespace QuanLyChamCong
                 return;
             }
 
-            using var preview = new Form
+            using var preview = new Form();
+            var content = Workspace(preview, "Ảnh chấm công", $"{TenNV}  ·  {row.Cells["Ngày"].Value}",
+                760, 568, 520, 380);
+            var pic = new PictureBox
             {
-                Text = $"Ảnh Check-In ({_currentHistory[e.RowIndex].NgayChamCong})",
-                Size = new Size(560, 440),
-                StartPosition = FormStartPosition.CenterParent
+                ImageLocation = found, SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = UitStyle.Canvas, AccessibleName = "Ảnh chấm công vào"
             };
-            var pic = new PictureBox { Dock = DockStyle.Fill, ImageLocation = found, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black };
-            preview.Controls.Add(pic);
+            Arrange(content, false, 0, 0, (Sheet(12, 0, (pic, -1)), -1));
+            UitStyle.FinishLayout(preview);
             preview.ShowDialog(this);
         }
 
